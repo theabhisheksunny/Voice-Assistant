@@ -1,6 +1,7 @@
 """Gesture & Event Monitor - reacts to physical/system events. Hindi+English."""
 import random, logging, threading, time, struct, math, datetime, subprocess
 import psutil
+from src.config.settings import ENABLE_AUDIO_GESTURES
 from src.utils.vocab import addr, ouch, surprise
 
 logger = logging.getLogger(__name__)
@@ -24,7 +25,12 @@ class GestureMonitor:
         self.last_usb = 0
 
     def start(self):
-        for fn in [self._audio, self._battery, self._health, self._network, self._time, self._usb, self._idle]:
+        monitors = [self._battery, self._health, self._network, self._time, self._usb, self._idle]
+        if ENABLE_AUDIO_GESTURES:
+            monitors.insert(0, self._audio)
+        else:
+            logger.info("Audio gesture detection disabled so speech recognition can use the microphone.")
+        for fn in monitors:
             threading.Thread(target=fn, daemon=True).start()
 
     def stop(self): self.running = False

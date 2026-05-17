@@ -24,7 +24,12 @@ class CommandRouter:
         m = lambda kws: any(k in cmd for k in kws)
 
         # Exit
-        if m(["goodbye","bye","exit","quit","stop","go offline","terminate","stop listening"]):
+        exit_phrases = {
+            "goodbye", "bye", "exit", "quit", "go offline", "terminate",
+            "stop listening", "shutdown assistant", "close assistant",
+            "exit assistant", "quit assistant", "turn off assistant",
+        }
+        if cmd in exit_phrases:
             return False
 
         # Play/music
@@ -67,7 +72,7 @@ class CommandRouter:
         if m(["brightness down","decrease brightness","dimmer"]): self.sys.bright_down(); return True
 
         # Media
-        if m(["pause","resume","play pause"]): self.auto.media_toggle(); return True
+        if m(["pause","resume","play pause","stop music","stop song","stop video"]): self.auto.media_toggle(); return True
         if m(["next track","next song","skip"]): self.auto.media_next(); return True
         if m(["previous track","previous song"]): self.auto.media_prev(); return True
 

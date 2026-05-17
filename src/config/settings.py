@@ -2,6 +2,13 @@
 
 ASSISTANT_NAME = "Baby"
 WAKE_WORDS = ["hey baby", "hey assistant", "okay baby"]
+WAKE_ALIASES = {
+    "hey bobby": "hey baby",
+    "hey bebi": "hey baby",
+    "hey bebe": "hey baby",
+    "ok baby": "okay baby",
+    "okay bobby": "okay baby",
+}
 GREETING = "Hello legend, Baby is online. All systems are yours."
 FAREWELL = "Going offline, bhai. Call me anytime."
 
@@ -14,6 +21,15 @@ PAUSE_THRESHOLD = 0.8
 PASSIVE_PHRASE_LIMIT = 8
 ACTIVE_PHRASE_LIMIT = 15
 ACTIVE_TIMEOUT = 8
+MIC_RETRY_DELAY = 2
+MIC_FAILURE_PAUSE = 8
+MIC_FAILURE_LIMIT = 3
+LISTEN_HEARTBEAT_SECONDS = 60
+TTS_TIMEOUT = 20
+
+# Keep this off by default. The audio gesture detector needs the same
+# microphone as wake-word recognition, which can make Baby miss commands.
+ENABLE_AUDIO_GESTURES = False
 
 APPS = {
     "calculator": "calc.exe", "notepad": "notepad.exe",

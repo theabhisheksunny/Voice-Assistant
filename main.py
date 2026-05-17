@@ -1,32 +1,96 @@
 """
-Voice Assistant - Entry Point
-Runs silently in background. System tray only. Admin privileges.
+Voice Assistant - Entry Point.
+Runs in the system tray and stays active until the user exits.
 """
-import sys, os, ctypes, logging
+import ctypes
+import logging
+import os
+import sys
+import traceback
 
-if sys.platform == "win32":
-    try: ctypes.windll.user32.ShowWindow(ctypes.windll.kernel32.GetConsoleWindow(), 0)
-    except: pass
+DEBUG = os.environ.get("BABY_DEBUG") == "1"
+BASE = os.path.dirname(os.path.abspath(__file__))
+LOG_DIR = os.path.join(BASE, "logs")
+EARLY_LOG = os.path.join(LOG_DIR, "startup_error.log")
+MUTEX_NAME = "Local\\BabyVoiceAssistantSingleInstance"
+ERROR_ALREADY_EXISTS = 183
+
+
+def _early_log(message):
+    os.makedirs(LOG_DIR, exist_ok=True)
+    with open(EARLY_LOG, "a", encoding="utf-8") as f:
+        f.write(message + "\n")
+
+
+if sys.platform == "win32" and not DEBUG:
+    try:
+        ctypes.windll.user32.ShowWindow(ctypes.windll.kernel32.GetConsoleWindow(), 0)
+    except Exception:
+        pass
+
 
 def is_admin():
-    try: return ctypes.windll.shell32.IsUserAnAdmin()
-    except: return False
+    try:
+        return ctypes.windll.shell32.IsUserAnAdmin()
+    except Exception:
+        return False
+
 
 def elevate():
-    if not is_admin():
+    if not DEBUG and not is_admin():
         script = os.path.abspath(sys.argv[0])
         ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, f'"{script}"', None, 0)
         sys.exit(0)
 
+
+def acquire_single_instance():
+    if sys.platform != "win32":
+        return None
+    handle = ctypes.windll.kernel32.CreateMutexW(None, True, MUTEX_NAME)
+    if not handle:
+        return None
+    if ctypes.windll.kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        _early_log("Another Baby Voice Assistant instance is already running.")
+        if DEBUG:
+            print("Baby is already running. Exit the tray icon before starting another copy.")
+        else:
+            try:
+                ctypes.windll.user32.MessageBoxW(None, "Baby is already running.", "Voice Assistant", 0x40)
+            except Exception:
+                pass
+        sys.exit(0)
+    return handle
+
+
 def main():
-    elevate()
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from src.utils.logger import setup_logging
-    setup_logging()
-    logging.getLogger(__name__).info("Voice Assistant starting...")
-    from src.core.assistant import Assistant
-    from src.gui.tray import TrayApp
-    TrayApp(Assistant()).run()
+    mutex = None
+    try:
+        elevate()
+        mutex = acquire_single_instance()
+        sys.path.insert(0, BASE)
+
+        from src.utils.logger import setup_logging
+        setup_logging()
+        logging.getLogger(__name__).info("Voice Assistant starting...")
+
+        from src.core.assistant import Assistant
+        from src.gui.tray import TrayApp
+
+        TrayApp(Assistant()).run()
+    except Exception:
+        err = traceback.format_exc()
+        _early_log(err)
+        try:
+            logging.getLogger(__name__).exception("Fatal startup error.")
+        except Exception:
+            pass
+        if DEBUG:
+            raise
+    finally:
+        if mutex:
+            ctypes.windll.kernel32.ReleaseMutex(mutex)
+            ctypes.windll.kernel32.CloseHandle(mutex)
+
 
 if __name__ == "__main__":
     main()
