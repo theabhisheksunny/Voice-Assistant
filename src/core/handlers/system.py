@@ -1,9 +1,10 @@
 """System handler - power, volume, brightness, network, info."""
-import os, ctypes, datetime, logging, time
+import os, ctypes, datetime, logging, re, time
 import pyautogui, psutil, requests
 from ctypes import cast, POINTER
 from comtypes import CLSCTX_ALL
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+from urllib.parse import quote
 from src.utils.vocab import addr
 
 logger = logging.getLogger(__name__)
@@ -88,19 +89,54 @@ class SystemHandler:
 
     # Weather
     def weather(self, cmd):
-        city = "Delhi"
-        w = cmd.split()
-        for kw in ["in","of"]:
-            if kw in w:
-                i = w.index(kw)
-                if i+1 < len(w): city = " ".join(w[i+1:])
+        city = self._weather_city(cmd)
+        location = city or ""
         try:
-            r = requests.get(f"https://wttr.in/{city}?format=3", timeout=10)
-            self.s.speak(f"Weather: {r.text.strip()}")
-        except: self.s.speak(f"Weather unavailable, {addr()}.")
+            r = requests.get(f"https://wttr.in/{quote(location)}?format=j1", timeout=10)
+            r.raise_for_status()
+            data = r.json()
+            current = data["current_condition"][0]
+            area = data.get("nearest_area", [{}])[0]
+            place = city.title() if city else self._weather_area_name(area)
+            desc = current["weatherDesc"][0]["value"]
+            temp = current.get("temp_C")
+            feels = current.get("FeelsLikeC")
+            humidity = current.get("humidity")
+            wind = current.get("windspeedKmph")
+            self.s.speak(
+                f"Weather in {place}: {desc}, {temp} degrees Celsius, "
+                f"feels like {feels}. Humidity {humidity} percent, wind {wind} kilometers per hour."
+            )
+        except Exception:
+            logger.exception("Weather request failed.")
+            self.s.speak(f"Weather unavailable, {addr()}.")
 
     def tell_time(self): self.s.speak(f"{datetime.datetime.now().strftime('%I:%M %p')}, {addr()}.")
     def tell_date(self): self.s.speak(f"{datetime.datetime.now().strftime('%A, %B %d, %Y')}, {addr()}.")
+    def tell_day(self): self.s.speak(f"Today is {datetime.datetime.now().strftime('%A')}, {addr()}.")
+
+    def _weather_city(self, cmd):
+        text = cmd.lower()
+        if any(p in text for p in ["current location", "my location", "near me", "here", "outside"]):
+            return ""
+        text = re.sub(r"\b(what is|what's|tell me|show me|check|current|today's|today|now|please|the)\b", " ", text)
+        text = re.sub(r"\b(weather|temperature|temp|forecast|mausam|outside|like)\b", " ", text)
+        text = re.sub(r"\b(in|at|for|of)\b", " ", text)
+        text = re.sub(r"\s+", " ", text).strip()
+        return text
+
+    def _weather_area_name(self, area):
+        name = self._nested_weather_value(area, "areaName") or "your current location"
+        region = self._nested_weather_value(area, "region")
+        country = self._nested_weather_value(area, "country")
+        parts = [p for p in [name, region, country] if p]
+        return ", ".join(parts)
+
+    def _nested_weather_value(self, area, key):
+        values = area.get(key) or []
+        if values and isinstance(values[0], dict):
+            return values[0].get("value")
+        return None
 
     # Process
     def kill(self, cmd):

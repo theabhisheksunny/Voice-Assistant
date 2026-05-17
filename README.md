@@ -10,7 +10,9 @@ Hindi + English personality.
 
 ```
 setup.bat          ← one-time install
+run.bat            ← launch (silent, tray only)
 run_admin.bat      ← launch (silent, admin, tray only)
+run_debug.bat      ← debug mode with terminal logs
 ```
 
 ---
@@ -21,7 +23,8 @@ run_admin.bat      ← launch (silent, admin, tray only)
 Voice-Assistant/
 ├── main.py              # Entry point
 ├── setup.bat            # Install script
-├── run.bat              # Debug mode
+├── run.bat              # Production (silent tray)
+├── run_debug.bat        # Debug mode
 ├── run_admin.bat        # Production (silent)
 ├── build.py             # Build .exe
 ├── requirements.txt

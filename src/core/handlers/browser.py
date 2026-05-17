@@ -52,7 +52,7 @@ def maps(speech, cmd: str):
 
 
 def news(speech, cmd: str):
-    q = _clean(cmd, ["news","show","latest","open","about"])
+    q = _clean(cmd, ["news","show","latest","open","about","headlines","today"])
     url = f"https://news.google.com/search?q={q.replace(' ','+')}" if q else "https://news.google.com"
     webbrowser.open(url)
     speech.speak(f"News about {q}, {addr()}." if q else f"Opening news, {addr()}.")

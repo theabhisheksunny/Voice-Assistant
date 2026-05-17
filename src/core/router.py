@@ -2,6 +2,7 @@
 import logging
 from src.core.handlers.apps import handle_app
 from src.core.handlers.browser import handle_website, play, search, browse, maps, news, translate, fallback
+from src.core.handlers.knowledge import answer_knowledge, is_knowledge_query
 from src.core.handlers.system import SystemHandler
 from src.core.handlers.automation import AutoHandler
 from src.core.handlers.personality import PersonalityHandler
@@ -21,7 +22,9 @@ class CommandRouter:
         """Route command. Returns False = exit."""
         cmd = cmd.lower().strip()
         if not cmd: return True
+        tokens = set(cmd.replace("'", " ").split())
         m = lambda kws: any(k in cmd for k in kws)
+        has_word = lambda kws: any(k in tokens for k in kws)
 
         # Exit
         exit_phrases = {
@@ -35,22 +38,20 @@ class CommandRouter:
         # Play/music
         if m(["play","put on"]): play(self.speech, cmd); return True
 
-        # Known websites
-        if handle_website(self.speech, cmd): return True
+        # Time/Date
+        if m(["what time","tell time","current time","time now"]) or (has_word(["time"]) and not has_word(["timer","times"])):
+            self.sys.tell_time(); return True
+        if m(["what day","which day","day today","today is"]):
+            self.sys.tell_day(); return True
+        if m(["what date","today's date","current date","date today"]) or has_word(["date"]):
+            self.sys.tell_date(); return True
 
-        # App launch
-        if m(["open","launch","start","run"]):
-            if handle_app(self.speech, cmd): return True
+        # Weather
+        if m(["weather","temperature","forecast","mausam"]) or has_word(["temp"]):
+            self.sys.weather(cmd); return True
 
         # Screenshot
         if m(["screenshot","screen shot","capture screen"]): self.sys.screenshot(); return True
-
-        # Time/Date
-        if m(["what time","tell time","current time","time now"]): self.sys.tell_time(); return True
-        if m(["what date","today's date","what day","today is"]): self.sys.tell_date(); return True
-
-        # Weather
-        if "weather" in cmd: self.sys.weather(cmd); return True
 
         # Power
         if m(["shutdown","shut down"]): self.sys.confirm_action("shutdown", self.sys.shutdown); return True
@@ -120,12 +121,20 @@ class CommandRouter:
         if m(["kill","end task","force close"]): self.sys.kill(cmd); return True
         if "empty" in cmd and m(["recycle","trash"]): self.sys.empty_bin(); return True
 
-        # Search/Browse
+        # Search/Browse and knowledge helpers
+        if "news" in cmd: news(self.speech, cmd); return True
+        if m(["map","maps","direction","directions","navigate"]): maps(self.speech, cmd); return True
+        if is_knowledge_query(cmd) and answer_knowledge(self.speech, cmd): return True
+        if m(["translate","meaning of"]): translate(self.speech, cmd); return True
         if m(["search","google","find","look up"]): search(self.speech, cmd); return True
         if m(["show me","browse","go to","visit"]): browse(self.speech, cmd); return True
-        if m(["map","maps","direction","where is"]): maps(self.speech, cmd); return True
-        if "news" in cmd: news(self.speech, cmd); return True
-        if m(["translate","meaning of"]): translate(self.speech, cmd); return True
+
+        # Known websites
+        if handle_website(self.speech, cmd): return True
+
+        # App launch
+        if m(["open","launch","start","run"]):
+            if handle_app(self.speech, cmd): return True
 
         # Fun
         if m(["joke","funny","make me laugh"]): self.fun.joke(); return True

@@ -1,6 +1,9 @@
 @echo off
 title Voice Assistant
-call venv\Scripts\activate.bat
-set BABY_DEBUG=1
-python main.py
-pause
+if not exist "%~dp0venv\Scripts\pythonw.exe" (
+    echo [ERROR] Virtual environment not found. Run setup.bat first.
+    pause
+    exit /b 1
+)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process '%~dp0venv\Scripts\pythonw.exe' -ArgumentList '%~dp0main.py' -WorkingDirectory '%~dp0' -WindowStyle Hidden"
+exit /b 0
