@@ -9,15 +9,23 @@ WAKE_ALIASES = {
     "ok baby": "okay baby",
     "okay bobby": "okay baby",
 }
-GREETING = "Hello legend, Baby is online. All systems are yours."
-FAREWELL = "Going offline, bhai. Call me anytime."
+GREETING = "Hello, I am online and ready to help."
+FAREWELL = "Going offline. Just say my wake word when you need me."
 
 SPEECH_RATE = 178
 SPEECH_VOLUME = 1.0
 VOICE_INDEX = 1
 
+# High-quality neural voice selection (Siri/Google-like clear voice)
+# Common options:
+# - Female (Indian English): en-IN-NeerjaNeural (great for Hinglish)
+# - Female (US English): en-US-AvaNeural, en-US-EmmaNeural
+# - Male (US English): en-US-AndrewNeural, en-US-BrianNeural
+# - Male (Indian English): en-IN-PrabhatNeural
+EDGE_VOICE = "en-IN-NeerjaNeural"
+
 ENERGY_THRESHOLD = 2500
-PAUSE_THRESHOLD = 0.8
+PAUSE_THRESHOLD = 0.5
 PASSIVE_PHRASE_LIMIT = 8
 ACTIVE_PHRASE_LIMIT = 15
 ACTIVE_TIMEOUT = 8
@@ -48,16 +56,18 @@ APPS = {
     "word": r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE",
     "excel": r"C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE",
     "powerpoint": r"C:\Program Files\Microsoft Office\root\Office16\POWERPNT.EXE",
-    "vs code": r"C:\Users\{username}\AppData\Local\Programs\Microsoft VS Code\Code.exe",
-    "vscode": r"C:\Users\{username}\AppData\Local\Programs\Microsoft VS Code\Code.exe",
-    "whatsapp": r"C:\Users\{username}\AppData\Local\WhatsApp\WhatsApp.exe",
-    "telegram": r"C:\Users\{username}\AppData\Roaming\Telegram Desktop\Telegram.exe",
-    "discord": r"C:\Users\{username}\AppData\Local\Discord\Update.exe --processStart Discord.exe",
-    "zoom": r"C:\Users\{username}\AppData\Roaming\Zoom\bin\Zoom.exe",
-    "teams": r"C:\Users\{username}\AppData\Local\Microsoft\Teams\Update.exe --processStart Teams.exe",
-    "spotify app": r"C:\Users\{username}\AppData\Roaming\Spotify\Spotify.exe",
-    "vlc": r"C:\Program Files\VideoLAN\VLC\vlc.exe",
+    "vs code": r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
+    "vscode": r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
+    "whatsapp": r"%LOCALAPPDATA%\WhatsApp\WhatsApp.exe",
+    "telegram": r"%APPDATA%\Telegram Desktop\Telegram.exe",
+    "discord": r"%LOCALAPPDATA%\Discord\Update.exe --processStart Discord.exe",
+    "zoom": r"%APPDATA%\Zoom\bin\Zoom.exe",
+    "teams": r"%LOCALAPPDATA%\Microsoft\Teams\Update.exe --processStart Teams.exe",
+    "spotify": r"%APPDATA%\Spotify\Spotify.exe",
+    "vlc": r"%ProgramFiles%\VideoLAN\VLC\vlc.exe",
     "camera": "start microsoft.windows.camera:",
     "clock": "start ms-clock:", "store": "start ms-windows-store:",
     "photos": "start ms-photos:",
 }
+
+NOTES_FILE = r"%USERPROFILE%\Documents\assistant_notes.txt"

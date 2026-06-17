@@ -13,11 +13,10 @@ from src.utils.vocab import addr
 logger = logging.getLogger(__name__)
 
 GREETINGS = [
-    "Yes? What can I do for you, {a}?",
-    "At your service, {a}.",
-    "Bol {a}, kya chahiye?",
-    "Haan {a}, I'm listening.",
-    "Ready, {a}.",
+    "How can I help you?",
+    "I'm listening.",
+    "How can I help you today?",
+    "At your service.",
 ]
 
 
@@ -29,6 +28,7 @@ class Assistant:
         self.running = True
         self.tray = None
         self._last_heartbeat = 0
+        self.sleeping = True
 
     def set_tray(self, tray):
         self.tray = tray
@@ -38,12 +38,31 @@ class Assistant:
         self.speech.stop()
         self.gestures.stop()
 
+    def go_to_sleep(self, speak_farewell=True):
+        self.sleeping = True
+        if self.tray:
+            self.tray.update_tooltip("Sleeping")
+        if speak_farewell:
+            from src.config.settings import FAREWELL
+            self.speech.speak(FAREWELL)
+        self.speech.set_user_interaction_active(False)
+        self.speech.overlay.set_state("idle")
+
+    def wake_up(self, speak_greeting=True):
+        self.sleeping = False
+        if self.tray:
+            self.tray.update_tooltip("Listening...")
+        self.speech.set_user_interaction_active(True)
+        self.speech.overlay.set_state("wakeword_detected")
+        if speak_greeting:
+            self.speech.speak("I am awake. How can I help you?")
+
     def run(self):
         try:
             self.speech.speak(GREETING)
             self.gestures.start()
             if self.tray:
-                self.tray.update_tooltip("Listening...")
+                self.tray.update_tooltip("Sleeping")
         except Exception:
             logger.exception("Assistant failed during startup.")
             if self.tray:
@@ -61,37 +80,73 @@ class Assistant:
 
                 text = self._normalize_wake_words(text)
                 wake = next((w for w in WAKE_WORDS if w in text), None)
-                if not wake:
-                    logger.info("Ignored because no wake word matched: %s", text)
-                    continue
+                
+                if self.sleeping:
+                    if wake:
+                        # Check if a command was spoken along with the wake word
+                        cmd = text.split(wake, 1)[-1].strip()
+                        self.wake_up(speak_greeting=(not cmd))
+                    else:
+                        logger.info("Ignored while sleeping: %s", text)
+                        continue
+                else:
+                    if wake:
+                        cmd = text.split(wake, 1)[-1].strip()
+                    else:
+                        cmd = text
+                    self.speech.set_user_interaction_active(True)
+                    self.speech.overlay.set_state("wakeword_detected")
 
-                cmd = text.split(wake, 1)[-1].strip()
-                logger.info("Wake word matched: %s; command: %s", wake, cmd)
+                logger.info("Wake word matched or awake; command: %s", cmd)
                 if self.tray:
                     self.tray.update_tooltip("Processing...")
                 self.gestures.reset_idle()
 
-                if cmd:
-                    if not self.router.process(cmd):
-                        self._shutdown()
-                        return
-                else:
-                    self.speech.speak(random.choice(GREETINGS).replace("{a}", addr()))
-                    if not self.running:
-                        break
-                    follow = self.speech.listen_active()
-                    if not self.running:
-                        break
-                    if follow:
-                        follow = self._normalize_wake_words(follow)
-                        for w in WAKE_WORDS:
-                            follow = follow.replace(w, "").strip()
-                        if follow and not self.router.process(follow):
-                            self._shutdown()
-                            return
+                self.speech.set_user_interaction_active(True)
+                try:
+                    if cmd:
+                        cmd = self.clarify_intent_if_needed(cmd)
+                        if cmd:
+                            self.speech.overlay.set_state("processing")
+                            try:
+                                if not self.router.process(cmd):
+                                    self.go_to_sleep(speak_farewell=True)
+                                else:
+                                    self.go_to_sleep(speak_farewell=False)
+                            finally:
+                                self.speech.overlay.set_state("idle")
+                        else:
+                            self.go_to_sleep(speak_farewell=False)
+                    else:
+                        self.speech.speak(random.choice(GREETINGS))
+                        if not self.running:
+                            break
+                        follow = self.speech.listen_active()
+                        if not self.running:
+                            break
+                        if follow:
+                            follow = self._normalize_wake_words(follow)
+                            for w in WAKE_WORDS:
+                                follow = follow.replace(w, "").strip()
+                            follow = self.clarify_intent_if_needed(follow)
+                            if follow:
+                                self.speech.overlay.set_state("processing")
+                                try:
+                                    if not self.router.process(follow):
+                                        self.go_to_sleep(speak_farewell=True)
+                                    else:
+                                        self.go_to_sleep(speak_farewell=False)
+                                finally:
+                                    self.speech.overlay.set_state("idle")
+                            else:
+                                self.go_to_sleep(speak_farewell=False)
+                        else:
+                            self.go_to_sleep(speak_farewell=False)
+                finally:
+                    self.speech.set_user_interaction_active(False)
 
                 if self.tray:
-                    self.tray.update_tooltip("Listening...")
+                    self.tray.update_tooltip("Sleeping" if self.sleeping else "Listening...")
             except Exception as e:
                 if not self.running:
                     break
@@ -107,6 +162,37 @@ class Assistant:
         time.sleep(1)
         os._exit(0)
 
+    def clarify_intent_if_needed(self, cmd: str) -> str:
+        """Prompts the user for clarification if the command transcript is ambiguous."""
+        cmd_clean = cmd.lower().strip()
+        
+        # Define ambiguity conditions
+        ambiguous = False
+        prompt_msg = ""
+        
+        if cmd_clean in ["play", "put on", "play music", "play song"]:
+            ambiguous = True
+            prompt_msg = "What song or playlist would you like me to play?"
+        elif cmd_clean in ["open", "launch", "start", "run"]:
+            ambiguous = True
+            prompt_msg = "Which application or website would you like me to open?"
+        elif cmd_clean in ["search", "google", "find"]:
+            ambiguous = True
+            prompt_msg = "What would you like me to search for?"
+        
+        if ambiguous:
+            self.speech.speak(prompt_msg)
+            clarified = self.speech.listen_active()
+            if clarified:
+                combined = f"{cmd_clean} {clarified.strip()}"
+                logger.info(f"Clarified command: '{cmd}' -> '{combined}'")
+                return combined
+            else:
+                self.speech.speak("I didn't catch that. Cancelling command.")
+                return ""
+        
+        return cmd
+
     def _normalize_wake_words(self, text):
         for alias, wake in WAKE_ALIASES.items():
             text = text.replace(alias, wake)
@@ -118,4 +204,4 @@ class Assistant:
             self._last_heartbeat = now
             logger.info("Heartbeat: listening for wake words.")
             if self.tray:
-                self.tray.update_tooltip("Listening...")
+                self.tray.update_tooltip("Sleeping" if self.sleeping else "Listening...")

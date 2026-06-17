@@ -18,11 +18,15 @@ class TrayApp:
     def run(self):
         self.icon = Icon(
             "Voice Assistant",
-            icon=self._make_icon(),
+            icon=self._make_icon("default"),
             title="Voice Assistant - Starting...",
             menu=Menu(
                 MenuItem("Voice Assistant", None, enabled=False),
-                MenuItem("Say 'Hey Baby' to activate", None, enabled=False),
+                MenuItem(lambda item: "Status: Sleeping (Click to Wake)" if self.assistant.sleeping else "Status: Active (Click to Sleep)", self._toggle_sleep),
+                Menu.SEPARATOR,
+                MenuItem("Open Notes", self._open_notes),
+                MenuItem("Open Logs", self._open_logs),
+                MenuItem("About", self._about),
                 Menu.SEPARATOR,
                 MenuItem("Exit", self._exit),
             ),
@@ -33,6 +37,8 @@ class TrayApp:
         self.icon.run()
 
     def _run_assistant(self):
+        import pythoncom
+        pythoncom.CoInitialize()
         while not self.stopping:
             try:
                 self.assistant.set_tray(self)
@@ -56,6 +62,57 @@ class TrayApp:
     def update_tooltip(self, text):
         if self.icon:
             self.icon.title = f"Voice Assistant - {text}"
+            
+            # Map states to dynamic colors
+            state = "default"
+            text_lower = text.lower()
+            if "listening" in text_lower:
+                state = "listening"
+            elif "sleeping" in text_lower or "crashed" in text_lower:
+                state = "sleeping"
+            elif "processing" in text_lower:
+                state = "processing"
+                
+            self.icon.icon = self._make_icon(state)
+
+    def _toggle_sleep(self, icon, item):
+        if self.assistant.sleeping:
+            self.assistant.wake_up(speak_greeting=True)
+        else:
+            self.assistant.go_to_sleep(speak_farewell=True)
+
+    def _open_notes(self):
+        try:
+            from src.config.settings import NOTES_FILE
+            p = os.path.expandvars(NOTES_FILE)
+            if not os.path.exists(p):
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write("")
+            os.startfile(p)
+        except Exception:
+            logger.exception("Failed to open notes.")
+
+    def _open_logs(self):
+        try:
+            log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "logs")
+            p = os.path.join(log_dir, "assistant.log")
+            if os.path.exists(p):
+                os.startfile(p)
+        except Exception:
+            logger.exception("Failed to open logs.")
+
+    def _about(self):
+        import ctypes
+        try:
+            ctypes.windll.user32.MessageBoxW(
+                None,
+                "Baby Voice Assistant v1.1\n\nYour professional Windows voice assistant.\nSay 'Hey Baby' to get started!",
+                "About Voice Assistant",
+                0x40
+            )
+        except Exception:
+            pass
 
     def _exit(self, icon, item):
         self.stopping = True
@@ -64,17 +121,33 @@ class TrayApp:
             self.icon.stop()
         os._exit(0)
 
-    def _make_icon(self):
-        p = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "logo.png")
-        if os.path.exists(p):
-            try:
-                return Image.open(p).resize((64, 64))
-            except Exception:
-                logger.exception("Failed to load tray icon from %s", p)
+    def _make_icon(self, state="default"):
+        # Siri/Google style glowing orb representing assistant states
         img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        d.ellipse([2, 2, 62, 62], fill=(26, 26, 46))
-        d.ellipse([12, 12, 52, 52], fill=(15, 52, 96))
-        d.ellipse([20, 20, 44, 44], fill=(233, 69, 96))
-        d.ellipse([24, 24, 36, 36], fill=(255, 150, 150, 200))
+        
+        # Outer dark glassmorphic boundary (Slate 900)
+        d.ellipse([2, 2, 62, 62], fill=(15, 23, 42, 240))
+        
+        if state == "listening":
+            # Emerald green glow
+            d.ellipse([10, 10, 54, 54], fill=(5, 150, 105, 60))
+            d.ellipse([18, 18, 46, 46], fill=(16, 185, 129, 255))
+            d.ellipse([24, 24, 40, 40], fill=(110, 231, 183, 255))
+        elif state == "sleeping":
+            # Crimson red glow
+            d.ellipse([10, 10, 54, 54], fill=(220, 38, 38, 60))
+            d.ellipse([18, 18, 46, 46], fill=(239, 68, 68, 255))
+            d.ellipse([24, 24, 40, 40], fill=(252, 165, 165, 255))
+        elif state == "processing":
+            # Electric blue glow
+            d.ellipse([10, 10, 54, 54], fill=(37, 99, 235, 60))
+            d.ellipse([18, 18, 46, 46], fill=(59, 130, 246, 255))
+            d.ellipse([24, 24, 40, 40], fill=(147, 197, 253, 255))
+        else: # default / warning / restarting / starting
+            # Amber orange glow
+            d.ellipse([10, 10, 54, 54], fill=(217, 119, 6, 60))
+            d.ellipse([18, 18, 46, 46], fill=(245, 158, 11, 255))
+            d.ellipse([24, 24, 40, 40], fill=(253, 230, 138, 255))
+            
         return img

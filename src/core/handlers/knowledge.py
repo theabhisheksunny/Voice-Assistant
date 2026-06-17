@@ -5,8 +5,6 @@ from urllib.parse import quote
 
 import requests
 
-from src.utils.vocab import addr
-
 logger = logging.getLogger(__name__)
 
 TRIGGERS = [
@@ -32,7 +30,7 @@ def answer_knowledge(speech, cmd: str) -> bool:
 
     title, description, extract = summary
     spoken = _spoken_summary(title, description, extract)
-    speech.speak(f"{spoken} {addr()}.")
+    speech.speak(spoken)
     return True
 
 

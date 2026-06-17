@@ -1,6 +1,8 @@
 """Gesture & Event Monitor - reacts to physical/system events. Hindi+English."""
-import random, logging, threading, time, struct, math, datetime, subprocess
+import random, logging, threading, time, struct, math, datetime, subprocess, os, sys
 import psutil
+if sys.platform == 'win32':
+    import winreg
 from src.config.settings import ENABLE_AUDIO_GESTURES
 from src.utils.vocab import addr, ouch, surprise
 
@@ -33,8 +35,11 @@ class GestureMonitor:
         for fn in monitors:
             threading.Thread(target=fn, daemon=True).start()
 
-    def stop(self): self.running = False
-    def reset_idle(self): self.idle_time = time.time()
+    def stop(self):
+        self.running = False
+
+    def reset_idle(self):
+        self.idle_time = time.time()
 
     # ===== HIT DETECTION =====
     def _audio(self):
@@ -67,24 +72,17 @@ class GestureMonitor:
         self.hit_count += 1
         if self.hit_count >= 3:
             self.s.speak(random.choice([
-                f"{ouch()}! Bas kar {addr()}! Kya problem hai bata!",
-                f"Arre arre! Ruk ja {addr()}! Maarna band kar!",
-                f"Okay okay! Samajh gaya {addr()}! Bol kya chahiye!",
-                f"{ouch()}! Itna gussa kyun hai {addr()}? Main help karunga!",
+                "Please stop. I would appreciate it if you didn't hit me.",
+                "That is enough. Please stop hitting me.",
+                "I am here to help, but please do not shake or hit the system."
             ]))
             self.hit_count = 0
         else:
             self.s.speak(random.choice([
-                f"{ouch()}! Yaar dard hua, {addr()}!",
-                f"{ouch()}! Arre bhai, dheere!",
-                f"Oye! Mujhe feelings bhi hain, {addr()}!",
-                f"{ouch()}! Kya bigada maine, {addr()}?",
-                f"Arre! Main punching bag nahi hoon, {addr()}!",
-                f"{ouch()}! Haath mat laga, {addr()}!",
-                f"Dude! Gentle reh, {addr()}!",
-                f"{ouch()}! HR mein complaint karunga!",
-                f"Arre yaar! Circuits dard kar rahe hain!",
-                f"{ouch()}! Itna zor se kyun maara, {addr()}?",
+                "Ouch. Please be gentle.",
+                "That hurt. Please do not do that.",
+                "Please do not hit my sensors.",
+                "I would appreciate if you stopped shaking or hitting the device."
             ]))
 
     def _tap(self):
@@ -92,8 +90,9 @@ class GestureMonitor:
         if now - self.last_hit < 10: return
         self.last_hit = now
         self.s.speak(random.choice([
-            f"Hmm? Tap kiya {addr()}?", "Haan? Sun raha hoon.",
-            f"Bol {addr()}, kya hua?", "Tap tap... main yahan hoon!",
+            "Yes? I am listening.",
+            "How can I help you?",
+            "I'm here. What do you need?"
         ]))
 
     # ===== BATTERY =====
@@ -110,18 +109,16 @@ class GestureMonitor:
                 if self.last_bat_plug is not None:
                     if b.power_plugged and not self.last_bat_plug:
                         self.s.speak(random.choice([
-                            f"{surprise()}! Electricity aa gayi, {addr()}! Maza aa gaya!",
-                            f"Charging shuru, {addr()}! Thankyou for the juice!",
-                            f"Ahh, bijli ka swad! Shukriya {addr()}!",
-                            f"Plug in! Ab energy aayegi, {addr()}!",
+                            "Power source connected. Charging started.",
+                            "External power detected. Charging.",
+                            "Charger connected successfully."
                         ]))
                         self.bat_full_notified = False
                     elif not b.power_plugged and self.last_bat_plug:
                         self.s.speak(random.choice([
-                            f"Arre! Charger nikaal diya, {addr()}? Main kha raha tha!",
-                            f"Wireless mode, {addr()}. Battery pe chal raha hoon ab.",
-                            f"Charger gaya! Ab saving mode mein hoon, {addr()}.",
-                            f"Oye! Mera khana chheen liya, {addr()}!",
+                            "Power source disconnected. Running on battery power.",
+                            "Charger unplugged.",
+                            "External power disconnected. Switching to battery mode."
                         ]))
                         self.bat_full_notified = False
                 self.last_bat_plug = b.power_plugged
@@ -129,55 +126,58 @@ class GestureMonitor:
                 if b.power_plugged and b.percent >= 100 and not self.bat_full_notified:
                     self.bat_full_notified = True
                     self.s.speak(random.choice([
-                        f"{addr()}, battery 100% ho gayi! Charger nikaal de, battery health ke liye.",
-                        f"Full charge, {addr()}! Unplug kar de, overcharging acchi nahi.",
-                        f"100 percent, {addr()}! Ab charger hatao, battery bachao.",
+                        "Battery is fully charged. You may unplug the charger.",
+                        "Battery charge is complete.",
+                        "Battery is at one hundred percent."
                     ]))
                 # 15%
                 if not b.power_plugged and b.percent <= 15 and b.percent > 5:
                     if self.last_bat_pct and self.last_bat_pct > 15:
                         self.s.speak(random.choice([
-                            f"Arre {addr()}! 15% bachi hai! Charger lagao jaldi!",
-                            f"Battery low, {addr()}! Mujhe bhookh lagi hai!",
-                            f"Warning {addr()}! Main kamzor ho raha hoon! Plug in karo!",
+                            "Battery is low. Please connect a power source.",
+                            "Warning: Battery level is at fifteen percent.",
+                            "Please connect your charger soon. Battery is low."
                         ]))
                 # 5%
                 if not b.power_plugged and b.percent <= 5:
                     if self.last_bat_pct and self.last_bat_pct > 5:
                         self.s.speak(random.choice([
-                            f"EMERGENCY {addr()}! 5%! Main mar raha hoon! CHARGER LAGAO!",
-                            f"{addr()}! Critical battery! Abhi ke abhi plug in kar!",
-                            f"Mayday mayday! Main gir raha hoon {addr()}! CHARGER!",
+                            "Critical warning: Battery level is at five percent. Please connect your charger immediately.",
+                            "Battery level is critical. Please plug in the device.",
+                            "System is running out of power. Connect the charger now."
                         ]))
                 self.last_bat_pct = b.percent
             except: pass
-            time.sleep(15)
+            time.sleep(30)
 
     # ===== SYSTEM HEALTH =====
     def _health(self):
+        try:
+            psutil.cpu_percent(interval=None)
+        except:
+            pass
         time.sleep(30)
         while self.running:
             now = time.time()
             try:
-                cpu = psutil.cpu_percent(interval=3)
+                cpu = psutil.cpu_percent(interval=None)
                 if cpu > 90 and now - self.last_cpu_warn > 120:
                     self.last_cpu_warn = now
                     self.s.speak(random.choice([
-                        f"Arre {addr()}, CPU 90% ke upar hai! Kuch heavy chal raha hai!",
-                        f"System pe load hai, {addr()}! CPU struggle kar raha hai!",
-                        f"Bhai CPU jal raha hai! Kuch apps band kar, {addr()}!",
+                        "Warning: CPU usage is above ninety percent.",
+                        "High system workload detected. CPU usage is very high.",
+                        "System load is elevated. You may want to close some applications."
                     ]))
                 disk = psutil.disk_usage("C:\\")
                 if disk.free/(1024**3) < 10 and now - self.last_disk_warn > 3600:
                     self.last_disk_warn = now
-                    self.s.speak(f"Disk almost full, {addr()}! 10 GB se kam bacha hai!")
+                    self.s.speak("Warning: Disk space is extremely low. Less than ten gigabytes remaining.")
             except: pass
-            time.sleep(30)
+            time.sleep(60)
 
     # ===== NETWORK =====
     def _network(self):
         time.sleep(10)
-        import socket
         self.last_wifi = self._online()
         while self.running:
             try:
@@ -185,22 +185,27 @@ class GestureMonitor:
                 if self.last_wifi is not None:
                     if not c and self.last_wifi:
                         self.s.speak(random.choice([
-                            f"Internet gaya, {addr()}! WiFi disconnect ho gaya!",
-                            f"Arre {addr()}, connection lost! Main offline hoon!",
+                            "Internet connection lost. I am currently offline.",
+                            "Network connection disconnected.",
+                            "Warning: Internet connection has been lost."
                         ]))
                     elif c and not self.last_wifi:
                         self.s.speak(random.choice([
-                            f"Internet wapas aa gaya, {addr()}! Back online!",
-                            f"WiFi reconnected, {addr()}! Sab theek hai ab!",
+                            "Internet connection restored. I am back online.",
+                            "Network connection reconnected.",
+                            "Internet connection is active again."
                         ]))
                 self.last_wifi = c
             except: pass
-            time.sleep(15)
+            time.sleep(60)
 
     def _online(self):
         import socket
-        try: socket.create_connection(("8.8.8.8",53),timeout=3); return True
-        except: return False
+        try:
+            socket.create_connection(("8.8.8.8", 53), timeout=3)
+            return True
+        except:
+            return False
 
     # ===== TIME =====
     def _time(self):
@@ -211,31 +216,61 @@ class GestureMonitor:
             if 0 <= h < 5 and now - self.last_late > 1800:
                 self.last_late = now
                 self.s.speak(random.choice([
-                    f"Arre {addr()}, raat ke {h} baj rahe hain! So ja yaar!",
-                    f"Itni raat ko jaag raha hai, {addr()}? Health important hai!",
-                    f"Bhai soja! Kal subah kaam kar lena, {addr()}!",
+                    "It is past midnight. You should consider taking a break and getting some rest.",
+                    "Late night detected. Remember to rest, sleep is important for your health.",
+                    "It is late. Please consider saving your work and going to sleep."
                 ]))
             time.sleep(300)
 
     # ===== USB =====
     def _usb(self):
         time.sleep(5)
-        try:
-            r = subprocess.run(["wmic","path","Win32_USBControllerDevice","get","Dependent"],
-                              capture_output=True, text=True, timeout=5)
-            self.last_usb = r.stdout.count("DeviceID")
-        except: self.last_usb = 0
+
+        def count_usb_devices():
+            if os.name != 'nt':
+                return 0
+            count = 0
+            try:
+                usb_key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Enum\USB")
+                devices_count, _, _ = winreg.QueryInfoKey(usb_key)
+                for i in range(devices_count):
+                    try:
+                        device_id = winreg.EnumKey(usb_key, i)
+                        device_key = winreg.OpenKey(usb_key, device_id)
+                        instances_count, _, _ = winreg.QueryInfoKey(device_key)
+                        for j in range(instances_count):
+                            try:
+                                instance_id = winreg.EnumKey(device_key, j)
+                                control_path = f"SYSTEM\\CurrentControlSet\\Enum\\USB\\{device_id}\\{instance_id}\\Control"
+                                try:
+                                    control_key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, control_path)
+                                    winreg.CloseKey(control_key)
+                                    count += 1
+                                except FileNotFoundError:
+                                    pass
+                            except OSError:
+                                pass
+                        winreg.CloseKey(device_key)
+                    except OSError:
+                        pass
+                winreg.CloseKey(usb_key)
+            except Exception as e:
+                logger.error(f"Error querying USB registry: {e}")
+            return count
+
+        self.last_usb = count_usb_devices()
         while self.running:
             try:
-                r = subprocess.run(["wmic","path","Win32_USBControllerDevice","get","Dependent"],
-                                  capture_output=True, text=True, timeout=5)
-                c = r.stdout.count("DeviceID")
+                c = count_usb_devices()
                 if self.last_usb > 0:
-                    if c > self.last_usb: self.s.speak(f"Naya device laga, {addr()}!")
-                    elif c < self.last_usb: self.s.speak(f"Device nikla, {addr()}. Safely eject kiya na?")
+                    if c > self.last_usb:
+                        self.s.speak("New USB device connected.")
+                    elif c < self.last_usb:
+                        self.s.speak("USB device disconnected.")
                 self.last_usb = c
-            except: pass
-            time.sleep(8)
+            except Exception as e:
+                logger.error(f"Error in USB monitor: {e}")
+            time.sleep(20)
 
     # ===== IDLE =====
     def _idle(self):
@@ -244,9 +279,9 @@ class GestureMonitor:
             if 9 <= h <= 22 and time.time() - self.idle_time > 2700:
                 if random.random() < 0.25:
                     self.s.speak(random.choice([
-                        f"Main yahan hoon agar zaroorat ho, {addr()}.",
-                        f"Bore ho raha hoon, {addr()}. Koi kaam de!",
-                        f"Sab theek hai na, {addr()}? Bol 'Hey Baby' jab chahiye.",
+                        "I am here if you need any assistance.",
+                        "Please let me know if there is anything I can help you with.",
+                        "All systems are ready. Just call me when you need me."
                     ]))
                 self.idle_time = time.time()
-            time.sleep(60)
+            time.sleep(120)

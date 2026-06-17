@@ -60,6 +60,21 @@ Voice-Assistant/
 
 ---
 
+## Logging & Troubleshooting
+
+All logs are written to the `logs/` directory in the project root:
+- **`logs/assistant.log`**: The main runtime log file. It records voice recognitions, gesture activities, status transitions, and generic errors.
+- **`logs/startup_error.log`**: Captures early initialization errors (e.g., dependency import issues) before the main logger is active.
+
+### Are these log files required?
+No, they are **not required** for the voice assistant to run. You can safely delete the `logs/` directory or its contents at any time. The application will automatically recreate them on the next launch.
+
+### How to access them:
+- **System Tray:** Right-click the system tray icon and select **"Open Logs"**.
+- **Filesystem:** Open `logs/assistant.log` in any text editor.
+
+---
+
 ## All Functionality
 
 ### Voice Activation

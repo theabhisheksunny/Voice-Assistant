@@ -1,41 +1,30 @@
 """
-Dynamic vocabulary - mixes Hindi and English address words.
-Every response feels fresh and desi-cool.
+Dynamic vocabulary in clean, professional English.
 """
 import random
 
-# Mix of English cool words + Hindi casual words
-ADDRESS_POOL = [
-    # English
-    "chief", "legend", "champ", "captain", "ace",
-    "rockstar", "genius", "homie", "king", "pro",
-    # Hindi / Hinglish
-    "bhai", "bro", "yaar", "dost", "mere bhai",
-    "paaji", "champion", "hero", "buddy", "amigo",
-]
+# Siri/Google Assistant-like professional, clean exclamations/responses.
+ADDRESS_POOL = [""]
 
-# Exclamations for reactions (Hindi + English mix)
 OUCH_WORDS = [
-    "Ouch", "Ahhh", "Arre", "Oye", "Arey yaar",
-    "Uff", "Hai rabba", "Oh no", "Ow", "Dude",
+    "Ouch", "Ow", "Oh no",
 ]
 
 SURPRISE_WORDS = [
-    "Whoa", "Arre wah", "Oho", "Kya baat hai",
-    "Damn", "Yo", "Bhai bhai", "Arre",
+    "Whoa", "Oh", "Interesting",
 ]
 
 
 def addr() -> str:
-    """Random cool address word (Hindi/English mix)."""
-    return random.choice(ADDRESS_POOL)
+    """Empty address string for professional Siri/Google-like tone."""
+    return ""
 
 
 def ouch() -> str:
-    """Random pain/surprise exclamation."""
+    """Random pain/surprise exclamation in professional English."""
     return random.choice(OUCH_WORDS)
 
 
 def surprise() -> str:
-    """Random surprise/excitement word."""
+    """Random surprise/excitement word in professional English."""
     return random.choice(SURPRISE_WORDS)
