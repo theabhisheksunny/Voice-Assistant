@@ -1,0 +1,64 @@
+{"timestamp": "2026-06-20T18:12:29.289032", "type": "decision", "step_id": "step_1781959349_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:12:29.289598", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:12:33.273700", "type": "decision", "step_id": "step_1781959353_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:12:33.274224", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:12:38.560915", "type": "decision", "step_id": "step_1781959358_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:12:38.563147", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:12:51.592414", "type": "decision", "step_id": "step_1781959370_weather", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:12:51.594655", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:13:00.021026", "type": "decision", "step_id": "step_1781959379_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:13:00.050285", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:13:01.827546", "type": "decision", "step_id": "step_1781959381_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:13:01.827546", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:13:08.632232", "type": "decision", "step_id": "step_1781959388_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:13:08.633274", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:13:30.466228", "type": "decision", "step_id": "step_1781959409_weather", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:13:30.496618", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:13:40.117706", "type": "decision", "step_id": "step_1781959420_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:13:40.117706", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:13:42.223136", "type": "decision", "step_id": "step_1781959422_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:13:42.223136", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:13:49.428778", "type": "decision", "step_id": "step_1781959429_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:13:49.431125", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:14:03.299041", "type": "decision", "step_id": "step_1781959441_weather", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:14:03.299586", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:14:15.001311", "type": "decision", "step_id": "step_1781959454_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:14:15.002864", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:14:16.840787", "type": "decision", "step_id": "step_1781959456_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:14:16.840787", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:14:21.620078", "type": "decision", "step_id": "step_1781959461_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:14:21.620078", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:14:41.200975", "type": "decision", "step_id": "step_1781959479_weather", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:14:41.205069", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:14:54.321549", "type": "decision", "step_id": "step_1781959494_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:14:54.322087", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:14:56.756294", "type": "decision", "step_id": "step_1781959496_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:14:56.756835", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:15:02.064165", "type": "decision", "step_id": "step_1781959501_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:15:02.065857", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:15:23.184264", "type": "decision", "step_id": "step_1781959521_weather", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:15:23.219070", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:15:36.295326", "type": "decision", "step_id": "step_1781959535_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:15:36.296852", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:15:38.594347", "type": "decision", "step_id": "step_1781959538_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:15:38.598523", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:15:47.172425", "type": "decision", "step_id": "step_1781959546_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:15:47.174103", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T18:16:01.276135", "type": "decision", "step_id": "step_1781959559_weather", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T18:16:01.278270", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T19:47:24.403692", "type": "decision", "step_id": "step_1781965044_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T19:47:24.404200", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T19:47:25.218778", "type": "decision", "step_id": "step_1781965045_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T19:47:25.218778", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T19:47:29.729680", "type": "decision", "step_id": "step_1781965049_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T19:47:29.731931", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T19:47:50.641887", "type": "decision", "step_id": "step_1781965068_weather", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T19:47:50.642399", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T19:56:00.400126", "type": "decision", "step_id": "step_1781965560_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T19:56:00.400126", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T19:56:10.852574", "type": "decision", "step_id": "step_1781965570_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T19:56:10.853704", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T19:56:16.509539", "type": "decision", "step_id": "step_1781965576_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T19:56:16.509539", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
+{"timestamp": "2026-06-20T19:56:43.125758", "type": "decision", "step_id": "step_1781965601_weather", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-06-20T19:56:43.125758", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}

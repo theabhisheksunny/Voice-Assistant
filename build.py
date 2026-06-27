@@ -15,4 +15,4 @@ PyInstaller.__main__.run([
 for f in ["build", "VoiceAssistant.spec"]:
     p = os.path.join(BASE, f)
     if os.path.exists(p): shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
-print("Done! → dist/VoiceAssistant.exe")
+print("Done! -> dist/VoiceAssistant.exe")

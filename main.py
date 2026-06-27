@@ -9,7 +9,10 @@ import sys
 import traceback
 
 DEBUG = os.environ.get("BABY_DEBUG") == "1"
-BASE = os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, 'frozen', False):
+    BASE = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "BabyVoiceAssistant")
+else:
+    BASE = os.path.dirname(os.path.abspath(__file__))
 LOG_DIR = os.path.join(BASE, "logs")
 EARLY_LOG = os.path.join(LOG_DIR, "startup_error.log")
 MUTEX_NAME = "Local\\BabyVoiceAssistantSingleInstance"
@@ -78,12 +81,12 @@ def main():
         mutex = acquire_single_instance()
         sys.path.insert(0, BASE)
 
-        from src.utils.logger import setup_logging
+        from src.telemetry.tracing.logger import setup_logging
         setup_logging()
         logging.getLogger(__name__).info("Voice Assistant starting...")
 
-        from src.core.assistant import Assistant
-        from src.gui.tray import TrayApp
+        from src.voice.audio.assistant import Assistant
+        from src.ui.tray.tray import TrayApp
 
         TrayApp(Assistant()).run()
     except Exception:

@@ -1,4 +1,11 @@
 """All configuration in one place."""
+import sys
+import os
+
+if getattr(sys, 'frozen', False):
+    PERSIST_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "BabyVoiceAssistant")
+else:
+    PERSIST_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 ASSISTANT_NAME = "Baby"
 WAKE_WORDS = ["hey baby", "hey assistant", "okay baby"]
@@ -25,8 +32,8 @@ VOICE_INDEX = 1
 EDGE_VOICE = "en-IN-NeerjaNeural"
 
 ENERGY_THRESHOLD = 2500
-PAUSE_THRESHOLD = 0.5
-PASSIVE_PHRASE_LIMIT = 8
+PAUSE_THRESHOLD = 0.8          # Allows standard user pauses without cutting off speech mid-sentence
+PASSIVE_PHRASE_LIMIT = 3       # Restricts passive recording window so wake word reacts instantly
 ACTIVE_PHRASE_LIMIT = 15
 ACTIVE_TIMEOUT = 8
 MIC_RETRY_DELAY = 2
@@ -63,7 +70,7 @@ APPS = {
     "discord": r"%LOCALAPPDATA%\Discord\Update.exe --processStart Discord.exe",
     "zoom": r"%APPDATA%\Zoom\bin\Zoom.exe",
     "teams": r"%LOCALAPPDATA%\Microsoft\Teams\Update.exe --processStart Teams.exe",
-    "spotify": r"%APPDATA%\Spotify\Spotify.exe",
+    "spotify": "start spotify:",
     "vlc": r"%ProgramFiles%\VideoLAN\VLC\vlc.exe",
     "camera": "start microsoft.windows.camera:",
     "clock": "start ms-clock:", "store": "start ms-windows-store:",

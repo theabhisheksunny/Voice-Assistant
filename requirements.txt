@@ -11,3 +11,4 @@ pyperclip==1.8.2
 pystray==0.19.5
 pyinstaller==6.4.0
 WMI==1.5.1
+numpy
