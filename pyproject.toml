@@ -1,0 +1,9 @@
+[tool.ruff]
+line-length = 120
+exclude = ["venv", "dist", "build"]
+
+[tool.ruff.lint]
+ignore = [
+    "E701",
+    "E702",
+]

@@ -1,6 +1,3 @@
 {
-    "lock_screen:default": true,
-    "volume_max:default": true,
-    "press_enter:default": true,
-    "weather:default": true
+    "play_media:spotify_playback": true
 }

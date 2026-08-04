@@ -1,44 +1,27 @@
-{"timestamp": "2026-06-17T22:20:26.725373", "type": "decision", "step_id": "step_1781715026_lock_screen", "action": "lock_screen", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-17T22:20:26.726914", "type": "usage", "capability": "lock_screen", "parameters": {"cmd": "lock screen"}, "success": true, "error": null}
-{"timestamp": "2026-06-17T22:20:26.759168", "type": "decision", "step_id": "step_1781715026_volume_max", "action": "volume_max", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-17T22:20:26.759946", "type": "usage", "capability": "volume_max", "parameters": {"cmd": "volume max"}, "success": true, "error": null}
-{"timestamp": "2026-06-17T22:32:14.031257", "type": "decision", "step_id": "step_1781715734_lock_screen", "action": "lock_screen", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-17T22:32:14.035352", "type": "usage", "capability": "lock_screen", "parameters": {"cmd": "lock screen"}, "success": true, "error": null}
-{"timestamp": "2026-06-17T22:32:14.057013", "type": "decision", "step_id": "step_1781715734_volume_max", "action": "volume_max", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-17T22:32:14.057013", "type": "usage", "capability": "volume_max", "parameters": {"cmd": "volume max"}, "success": true, "error": null}
-{"timestamp": "2026-06-17T22:42:29.099630", "type": "decision", "step_id": "step_1781716349_lock_screen", "action": "lock_screen", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-17T22:42:29.100436", "type": "usage", "capability": "lock_screen", "parameters": {"cmd": "lock screen"}, "success": true, "error": null}
-{"timestamp": "2026-06-17T22:42:29.135768", "type": "decision", "step_id": "step_1781716349_volume_max", "action": "volume_max", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-17T22:42:29.136290", "type": "usage", "capability": "volume_max", "parameters": {"cmd": "volume max"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T17:58:12.642776", "type": "decision", "step_id": "step_1781958492_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T17:58:12.642776", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T17:58:14.966178", "type": "decision", "step_id": "step_1781958494_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T17:58:14.967344", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T17:58:21.035982", "type": "decision", "step_id": "step_1781958500_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T17:58:21.035982", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T17:58:39.416411", "type": "decision", "step_id": "step_1781958516_weather", "action": "weather", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T17:58:39.418558", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:08:58.088773", "type": "decision", "step_id": "step_1781959137_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:08:58.089839", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:09:06.765215", "type": "decision", "step_id": "step_1781959146_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:09:06.765785", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:09:11.120465", "type": "decision", "step_id": "step_1781959151_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:09:11.121004", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:09:27.765506", "type": "decision", "step_id": "step_1781959166_weather", "action": "weather", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:09:27.769313", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:11:24.485072", "type": "decision", "step_id": "step_1781959284_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:11:24.485072", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:11:25.418124", "type": "decision", "step_id": "step_1781959285_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:11:25.419049", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:11:31.778695", "type": "decision", "step_id": "step_1781959291_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:11:31.780331", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:11:49.937795", "type": "decision", "step_id": "step_1781959308_weather", "action": "weather", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:11:49.937795", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:11:56.706282", "type": "decision", "step_id": "step_1781959316_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:11:56.708294", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:11:59.350449", "type": "decision", "step_id": "step_1781959319_how_are_you", "action": "how_are_you", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:11:59.351342", "type": "usage", "capability": "how_are_you", "parameters": {"cmd": "how are you?"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:12:03.735508", "type": "decision", "step_id": "step_1781959323_press_enter", "action": "press_enter", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:12:03.737148", "type": "usage", "capability": "press_enter", "parameters": {"cmd": "press enter"}, "success": true, "error": null}
-{"timestamp": "2026-06-20T18:12:21.840540", "type": "decision", "step_id": "step_1781959340_weather", "action": "weather", "status": "success", "metadata": {}}
-{"timestamp": "2026-06-20T18:12:21.846074", "type": "usage", "capability": "weather", "parameters": {"cmd": "find weather in delhi"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:24:29.169162", "type": "decision", "step_id": "step_1785855251143409700_weather_c8027abc", "action": "weather", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:24:29.169162", "type": "usage", "capability": "weather", "parameters": {"cmd": "what is the weather"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:24:57.436434", "type": "decision", "step_id": "step_1785855297428748600_open_website_03747da3", "action": "open_website", "status": "failed_execution", "metadata": {"error": null}}
+{"timestamp": "2026-08-04T20:25:00.687297", "type": "decision", "step_id": "step_1785855297438572800_fallback_273608ab", "action": "fallback", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:25:00.688765", "type": "usage", "capability": "fallback", "parameters": {"cmd": "where i can go for dinner"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:25:24.193472", "type": "decision", "step_id": "step_1785855324193472300_open_website_d1e15e34", "action": "open_website", "status": "failed_execution", "metadata": {"error": null}}
+{"timestamp": "2026-08-04T20:25:28.115370", "type": "decision", "step_id": "step_1785855324197214600_fallback_932026c3", "action": "fallback", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:25:28.118579", "type": "usage", "capability": "fallback", "parameters": {"cmd": "i want to eat sushi give me a best restaurant name"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:26:18.817083", "type": "decision", "step_id": "step_1785855358867773400_play_media_2edd8aec", "action": "play_media", "status": "blocked_by_auth", "metadata": {}}
+{"timestamp": "2026-08-04T20:29:24.693689", "type": "decision", "step_id": "step_1785855543869223000_play_media_6741300a", "action": "play_media", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:29:24.695162", "type": "usage", "capability": "play_media", "parameters": {"cmd": "play darde disco song on youtube"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:29:56.095992", "type": "decision", "step_id": "step_1785855592129777000_play_media_d56d21fa", "action": "play_media", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:29:56.095992", "type": "usage", "capability": "play_media", "parameters": {"cmd": "song on spotify"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:30:26.201766", "type": "decision", "step_id": "step_1785855620267010500_play_media_a180f610", "action": "play_media", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:30:26.203557", "type": "usage", "capability": "play_media", "parameters": {"cmd": "play liked song on spotify"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:58:22.864331", "type": "decision", "step_id": "step_1785857297508009200_play_media_4d4b8e08", "action": "play_media", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:58:22.865016", "type": "usage", "capability": "play_media", "parameters": {"cmd": "play liked song on spotify"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:58:56.985458", "type": "decision", "step_id": "step_1785857336866234400_play_media_6dd212f0", "action": "play_media", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:58:56.985458", "type": "usage", "capability": "play_media", "parameters": {"cmd": "play liked song on spotify"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T20:59:16.126787", "type": "decision", "step_id": "step_1785857350776947900_play_media_bc71aebb", "action": "play_media", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T20:59:16.128792", "type": "usage", "capability": "play_media", "parameters": {"cmd": "play liked song playlist on spotify"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T21:32:51.378712", "type": "decision", "step_id": "step_1785859366190954900_play_media_89e76ed1", "action": "play_media", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T21:32:51.380718", "type": "usage", "capability": "play_media", "parameters": {"cmd": "play liked song on spotify"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T21:33:24.086800", "type": "decision", "step_id": "step_1785859399517130700_open_website_225f7e2f", "action": "open_website", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T21:33:24.088809", "type": "usage", "capability": "open_website", "parameters": {"cmd": "close spotify"}, "success": true, "error": null}
+{"timestamp": "2026-08-04T21:33:37.861404", "type": "decision", "step_id": "step_1785859413470975400_open_website_2a3fabab", "action": "open_website", "status": "success", "metadata": {}}
+{"timestamp": "2026-08-04T21:33:37.865857", "type": "usage", "capability": "open_website", "parameters": {"cmd": "close spotify app"}, "success": true, "error": null}

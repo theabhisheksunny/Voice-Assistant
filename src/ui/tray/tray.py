@@ -5,6 +5,7 @@ import threading
 
 from PIL import Image, ImageDraw
 from pystray import Icon, Menu, MenuItem
+from src.config.settings import PERSIST_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +15,9 @@ class TrayApp:
         self.assistant = assistant
         self.icon = None
         self.stopping = False
+        self._icon_cache = {}
+        self._last_tooltip = None
+        self._last_state = None
 
     def run(self):
         self.icon = Icon(
@@ -61,19 +65,32 @@ class TrayApp:
 
     def update_tooltip(self, text):
         if self.icon:
-            self.icon.title = f"Voice Assistant - {text}"
-            
-            # Map states to dynamic colors
-            state = "default"
-            text_lower = text.lower()
-            if "listening" in text_lower:
-                state = "listening"
-            elif "sleeping" in text_lower or "crashed" in text_lower:
-                state = "sleeping"
-            elif "processing" in text_lower:
-                state = "processing"
-                
-            self.icon.icon = self._make_icon(state)
+            title = f"Voice Assistant - {text}"
+            state = self._state_from_tooltip(text)
+
+            if title != self._last_tooltip:
+                self.icon.title = title
+                self._last_tooltip = title
+
+            if state != self._last_state:
+                self.icon.icon = self._make_icon(state)
+                self._last_state = state
+
+    def _state_from_tooltip(self, text):
+        text_lower = (text or "").lower()
+        if "listening" in text_lower:
+            return "listening"
+        if "processing" in text_lower:
+            return "processing"
+        if "speaking" in text_lower:
+            return "speaking"
+        if "paused" in text_lower:
+            return "paused"
+        if "error" in text_lower or "failed" in text_lower or "crashed" in text_lower:
+            return "error"
+        if "sleeping" in text_lower:
+            return "sleeping"
+        return "default"
 
     def _toggle_sleep(self, icon, item):
         if self.assistant.sleeping:
@@ -81,7 +98,7 @@ class TrayApp:
         else:
             self.assistant.go_to_sleep(speak_farewell=True)
 
-    def _open_notes(self):
+    def _open_notes(self, icon=None, item=None):
         try:
             from src.config.settings import NOTES_FILE
             p = os.path.expandvars(NOTES_FILE)
@@ -93,16 +110,16 @@ class TrayApp:
         except Exception:
             logger.exception("Failed to open notes.")
 
-    def _open_logs(self):
+    def _open_logs(self, icon=None, item=None):
         try:
-            log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "logs")
+            log_dir = os.path.join(PERSIST_DIR, "logs")
             p = os.path.join(log_dir, "assistant.log")
             if os.path.exists(p):
                 os.startfile(p)
         except Exception:
             logger.exception("Failed to open logs.")
 
-    def _about(self):
+    def _about(self, icon=None, item=None):
         import ctypes
         try:
             ctypes.windll.user32.MessageBoxW(
@@ -119,9 +136,11 @@ class TrayApp:
         self.assistant.stop()
         if self.icon:
             self.icon.stop()
-        os._exit(0)
 
     def _make_icon(self, state="default"):
+        if state in self._icon_cache:
+            return self._icon_cache[state]
+
         # Siri/Google style glowing orb representing assistant states
         img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
@@ -144,10 +163,26 @@ class TrayApp:
             d.ellipse([10, 10, 54, 54], fill=(37, 99, 235, 60))
             d.ellipse([18, 18, 46, 46], fill=(59, 130, 246, 255))
             d.ellipse([24, 24, 40, 40], fill=(147, 197, 253, 255))
+        elif state == "speaking":
+            # Mint green glow
+            d.ellipse([10, 10, 54, 54], fill=(20, 184, 166, 60))
+            d.ellipse([18, 18, 46, 46], fill=(45, 212, 191, 255))
+            d.ellipse([24, 24, 40, 40], fill=(153, 246, 228, 255))
+        elif state == "paused":
+            # Neutral violet glow
+            d.ellipse([10, 10, 54, 54], fill=(124, 58, 237, 60))
+            d.ellipse([18, 18, 46, 46], fill=(139, 92, 246, 255))
+            d.ellipse([24, 24, 40, 40], fill=(221, 214, 254, 255))
+        elif state == "error":
+            # Red warning glow
+            d.ellipse([10, 10, 54, 54], fill=(190, 18, 60, 60))
+            d.ellipse([18, 18, 46, 46], fill=(225, 29, 72, 255))
+            d.ellipse([24, 24, 40, 40], fill=(254, 205, 211, 255))
         else: # default / warning / restarting / starting
             # Amber orange glow
             d.ellipse([10, 10, 54, 54], fill=(217, 119, 6, 60))
             d.ellipse([18, 18, 46, 46], fill=(245, 158, 11, 255))
             d.ellipse([24, 24, 40, 40], fill=(253, 230, 138, 255))
             
+        self._icon_cache[state] = img
         return img

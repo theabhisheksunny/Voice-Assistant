@@ -5,13 +5,14 @@ import os
 import json
 import logging
 import datetime
+from src.config.settings import PERSIST_DIR
 
 logger = logging.getLogger(__name__)
 
 
 class AuditLogger:
     def __init__(self):
-        self.log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "logs")
+        self.log_dir = os.path.join(PERSIST_DIR, "logs")
         self.audit_log_path = os.path.join(self.log_dir, "audit.jsonl")
         os.makedirs(self.log_dir, exist_ok=True)
 
@@ -60,4 +61,3 @@ class AuditLogger:
                 f.write(json.dumps(entry) + "\n")
         except Exception as e:
             logger.error(f"Failed to write audit entry: {e}")
-            print(f"[AUDIT ERROR] {e}")

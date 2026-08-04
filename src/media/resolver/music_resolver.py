@@ -1,5 +1,11 @@
 import requests
 import re
+import logging
+from urllib.parse import quote_plus
+
+from src.media.resolver.spotify_query import clean_spotify_query, spotify_search_uri
+
+logger = logging.getLogger(__name__)
 
 class MusicResolver:
     @staticmethod
@@ -14,14 +20,13 @@ class MusicResolver:
             if k.lower() in query.lower() or query.lower() in k.lower():
                 return v
                 
-        # Clean prefix to improve search results
-        clean_q = query.lower().replace("play", "").strip()
+        clean_q = clean_spotify_query(query)
         
         # Backend search fallback via Yahoo
         headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         }
-        url = f"https://search.yahoo.com/search?q=site:open.spotify.com/track+{clean_q.replace(' ', '+')}"
+        url = f"https://search.yahoo.com/search?q={quote_plus('site:open.spotify.com/track ' + clean_q)}"
         try:
             r = requests.get(url, headers=headers, timeout=5)
             matches_enc = re.findall(r'open\.spotify\.com%2Ftrack%2F([a-zA-Z0-9_-]+)', r.text, re.IGNORECASE)
@@ -30,6 +35,32 @@ class MusicResolver:
             if all_matches:
                 return f"spotify:track:{all_matches[0]}"
         except Exception:
-            pass
-            
-        return "spotify:track:6VRghJeP6I0w1KxkdWFfIh" # Default fallback
+            logger.exception("Spotify resolution failed for query: %s", query)
+
+        return spotify_search_uri("track", clean_q)
+
+    @staticmethod
+    def resolve_item(kind: str, query: str) -> str:
+        clean_q = clean_spotify_query(query)
+        if kind not in {"artist", "album", "playlist", "track"} or not clean_q:
+            return spotify_search_uri(kind, clean_q)
+
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        }
+        url = f"https://search.yahoo.com/search?q={quote_plus(f'site:open.spotify.com/{kind} ' + clean_q)}"
+        try:
+            r = requests.get(url, headers=headers, timeout=5)
+            matches_enc = re.findall(
+                rf"open\.spotify\.com%2F{re.escape(kind)}%2F([a-zA-Z0-9_-]+)",
+                r.text,
+                re.IGNORECASE,
+            )
+            matches_raw = re.findall(rf"open\.spotify\.com/{re.escape(kind)}/([a-zA-Z0-9_-]+)", r.text)
+            all_matches = matches_enc + matches_raw
+            if all_matches:
+                return f"spotify:{kind}:{all_matches[0]}"
+        except Exception:
+            logger.exception("Spotify %s resolution failed for query: %s", kind, query)
+
+        return spotify_search_uri(kind, clean_q)

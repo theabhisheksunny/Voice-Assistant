@@ -1,5 +1,6 @@
 SpeechRecognition==3.10.4
 pyttsx3==2.90
+edge-tts==6.1.12
 PyAudio==0.2.14
 pyautogui==0.9.54
 psutil==5.9.8
@@ -12,3 +13,7 @@ pystray==0.19.5
 pyinstaller==6.4.0
 WMI==1.5.1
 numpy
+pywin32>=306
+pywinauto==0.6.8
+pytest==8.3.4
+ruff==0.8.4

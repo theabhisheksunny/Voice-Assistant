@@ -161,10 +161,20 @@ class VisualOverlay:
     def stop(self):
         self.running = False
         self.queue.put(("stop", None))
+        if self.root:
+            try:
+                self.root.after(0, self._destroy_root)
+            except Exception:
+                logger.exception("Failed to schedule overlay shutdown.")
+
+    def _destroy_root(self):
+        if self.root:
+            try:
+                self.root.destroy()
+            except Exception:
+                logger.exception("Failed to destroy overlay root.")
 
     def _check_queue(self):
-        if not self.running:
-            return
         try:
             while True:
                 action, value = self.queue.get_nowait()
@@ -175,12 +185,8 @@ class VisualOverlay:
                 elif action == "user_interaction":
                     self._change_user_interaction(value)
                 elif action == "stop":
-                    if self.root:
-                        try:
-                            self.root.destroy()
-                        except Exception:
-                            pass
-                        return
+                    self._destroy_root()
+                    return
                 self.queue.task_done()
         except queue.Empty:
             pass

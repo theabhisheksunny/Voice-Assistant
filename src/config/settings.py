@@ -71,6 +71,8 @@ APPS = {
     "zoom": r"%APPDATA%\Zoom\bin\Zoom.exe",
     "teams": r"%LOCALAPPDATA%\Microsoft\Teams\Update.exe --processStart Teams.exe",
     "spotify": "start spotify:",
+    "on screen keyboard": "osk.exe", "onscreen keyboard": "osk.exe",
+    "virtual keyboard": "osk.exe", "touch keyboard": r"%CommonProgramFiles%\microsoft shared\ink\TabTip.exe",
     "vlc": r"%ProgramFiles%\VideoLAN\VLC\vlc.exe",
     "camera": "start microsoft.windows.camera:",
     "clock": "start ms-clock:", "store": "start ms-windows-store:",

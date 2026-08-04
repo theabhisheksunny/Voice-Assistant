@@ -7,6 +7,15 @@ import re
 logger = logging.getLogger(__name__)
 
 
+def _contains_phrase(text: str, phrase: str) -> bool:
+    text = re.sub(r"\s+", " ", (text or "").lower()).strip()
+    phrase = re.sub(r"\s+", " ", (phrase or "").lower()).strip()
+    if not phrase:
+        return False
+    pattern = r"(?<!\w)" + re.escape(phrase).replace(r"\ ", r"\s+") + r"(?!\w)"
+    return re.search(pattern, text) is not None
+
+
 class TaskPlanner:
     def __init__(self, registry=None):
         self.registry = registry
@@ -42,8 +51,7 @@ class TaskPlanner:
             # Check for matches against registered capabilities
             for cap_name in self.registry.list_capabilities():
                 # If the capability name or its keywords are in the command segment
-                if cap_name.replace("_", " ") in command or cap_name in command:
-                    cap = self.registry.get(cap_name)
+                if _contains_phrase(command, cap_name.replace("_", " ")) or _contains_phrase(command, cap_name):
                     # Extract parameters if we can, else pass the whole command segment
                     params = {"cmd": command}
                     return [{"capability": cap_name, "params": params}]

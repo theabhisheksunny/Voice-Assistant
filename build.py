@@ -1,5 +1,7 @@
 """Build standalone .exe"""
-import PyInstaller.__main__, os, shutil
+import PyInstaller.__main__
+import os
+import shutil
 BASE = os.path.dirname(os.path.abspath(__file__))
 ICON = os.path.join(BASE, "src", "assets", "icon.ico")
 if not os.path.exists(ICON):

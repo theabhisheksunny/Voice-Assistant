@@ -1,10 +1,17 @@
 """Gesture & Event Monitor - reacts to physical/system events. Hindi+English."""
-import random, logging, threading, time, struct, math, datetime, subprocess, os, sys
+import random
+import logging
+import threading
+import time
+import struct
+import math
+import datetime
+import os
+import sys
 import psutil
 if sys.platform == 'win32':
     import winreg
 from src.config.settings import ENABLE_AUDIO_GESTURES
-from src.cognition.conversation.vocab import addr, ouch, surprise
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +32,7 @@ class GestureMonitor:
         self.last_late = 0
         self.idle_time = time.time()
         self.last_usb = 0
+        self._last_monitor_warning = {}
 
     def start(self):
         monitors = [self._battery, self._health, self._network, self._time, self._usb, self._idle]
@@ -59,10 +67,14 @@ class GestureMonitor:
                                 rms = math.sqrt(sum(x**2 for x in shorts)/n)
                                 if rms > 18000: self._hit()
                                 elif rms > 12000 and random.random() < 0.15: self._tap()
-                        except: pass
-                except: time.sleep(2)
+                        except Exception:
+                            self._log_monitor_warning("audio_sample", "Audio gesture sample failed.")
+                except Exception:
+                    self._log_monitor_warning("audio_mic", "Audio gesture microphone cycle failed.")
+                    time.sleep(2)
                 time.sleep(0.05)
-        except: pass
+        except Exception:
+            logger.exception("Audio gesture monitor stopped unexpectedly.")
 
     def _hit(self):
         now = time.time()
@@ -100,7 +112,9 @@ class GestureMonitor:
         try:
             b = psutil.sensors_battery()
             if b: self.last_bat_plug = b.power_plugged; self.last_bat_pct = b.percent
-        except: return
+        except Exception:
+            self._log_monitor_warning("battery_init", "Battery monitor initialization failed.")
+            return
         while self.running:
             try:
                 b = psutil.sensors_battery()
@@ -147,15 +161,16 @@ class GestureMonitor:
                             "System is running out of power. Connect the charger now."
                         ]))
                 self.last_bat_pct = b.percent
-            except: pass
+            except Exception:
+                self._log_monitor_warning("battery", "Battery monitor poll failed.")
             time.sleep(30)
 
     # ===== SYSTEM HEALTH =====
     def _health(self):
         try:
             psutil.cpu_percent(interval=None)
-        except:
-            pass
+        except Exception:
+            self._log_monitor_warning("health_init", "System health monitor initialization failed.")
         time.sleep(30)
         while self.running:
             now = time.time()
@@ -172,7 +187,8 @@ class GestureMonitor:
                 if disk.free/(1024**3) < 10 and now - self.last_disk_warn > 3600:
                     self.last_disk_warn = now
                     self.s.speak("Warning: Disk space is extremely low. Less than ten gigabytes remaining.")
-            except: pass
+            except Exception:
+                self._log_monitor_warning("health", "System health monitor poll failed.")
             time.sleep(60)
 
     # ===== NETWORK =====
@@ -196,7 +212,8 @@ class GestureMonitor:
                             "Internet connection is active again."
                         ]))
                 self.last_wifi = c
-            except: pass
+            except Exception:
+                self._log_monitor_warning("network", "Network monitor poll failed.")
             time.sleep(60)
 
     def _online(self):
@@ -204,7 +221,7 @@ class GestureMonitor:
         try:
             socket.create_connection(("8.8.8.8", 53), timeout=3)
             return True
-        except:
+        except Exception:
             return False
 
     # ===== TIME =====
@@ -285,3 +302,11 @@ class GestureMonitor:
                     ]))
                 self.idle_time = time.time()
             time.sleep(120)
+
+    def _log_monitor_warning(self, monitor_name: str, message: str, throttle_seconds: int = 300):
+        now = time.time()
+        last = self._last_monitor_warning.get(monitor_name)
+        if last is not None and now - last < throttle_seconds:
+            return
+        self._last_monitor_warning[monitor_name] = now
+        logger.warning("%s Monitor: %s", monitor_name, message, exc_info=True)

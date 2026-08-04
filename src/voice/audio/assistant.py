@@ -1,24 +1,14 @@
 """Main Assistant - wake word loop + gesture monitoring."""
 import logging
-import os
-import random
 import time
 
 from src.config.settings import FAREWELL, GREETING, LISTEN_HEARTBEAT_SECONDS, WAKE_ALIASES, WAKE_WORDS
 from src.voice.audio.gestures import GestureMonitor
 from src.execution.router.router import CommandRouter
 from src.voice.audio.speech import SpeechEngine
-from src.cognition.conversation.vocab import addr
+from src.media.media_session import get_media_controller
 
 logger = logging.getLogger(__name__)
-
-GREETINGS = [
-    "How can I help you?",
-    "I'm listening.",
-    "How can I help you today?",
-    "At your service.",
-]
-
 
 class Assistant:
     def __init__(self):
@@ -29,6 +19,8 @@ class Assistant:
         self.tray = None
         self._last_heartbeat = 0
         self.sleeping = True
+        self.media = get_media_controller()
+        self._media_paused_for_current_interaction = False
 
     def set_tray(self, tray):
         self.tray = tray
@@ -48,14 +40,21 @@ class Assistant:
         self.speech.set_user_interaction_active(False)
         self.speech.overlay.set_state("idle")
 
-    def wake_up(self, speak_greeting=True):
+    def wake_up(self, speak_greeting=False):
         self.sleeping = False
         if self.tray:
             self.tray.update_tooltip("Listening...")
+        media_paused = self._pause_background_media()
+        if media_paused and self.tray:
+            self.tray.update_tooltip("Listening - media paused")
         self.speech.set_user_interaction_active(True)
         self.speech.overlay.set_state("wakeword_detected")
         if speak_greeting:
+            if self.tray:
+                self.tray.update_tooltip("Speaking")
             self.speech.speak("I am awake. How can I help you?")
+            if self.tray:
+                self.tray.update_tooltip("Listening - media paused" if media_paused else "Listening...")
 
     def run(self):
         try:
@@ -85,7 +84,7 @@ class Assistant:
                     if wake:
                         # Check if a command was spoken along with the wake word
                         cmd = text.split(wake, 1)[-1].strip()
-                        self.wake_up(speak_greeting=(not cmd))
+                        self.wake_up(speak_greeting=False)
                     else:
                         logger.info("Ignored while sleeping: %s", text)
                         continue
@@ -110,15 +109,17 @@ class Assistant:
                             self.speech.overlay.set_state("processing")
                             try:
                                 if not self.router.process(cmd):
+                                    self._finalize_media_pause(cmd)
                                     self.go_to_sleep(speak_farewell=True)
                                 else:
+                                    self._finalize_media_pause(cmd)
                                     self.go_to_sleep(speak_farewell=False)
                             finally:
                                 self.speech.overlay.set_state("idle")
                         else:
+                            self._resume_background_media_if_needed()
                             self.go_to_sleep(speak_farewell=False)
                     else:
-                        self.speech.speak(random.choice(GREETINGS))
                         if not self.running:
                             break
                         follow = self.speech.listen_active()
@@ -133,14 +134,18 @@ class Assistant:
                                 self.speech.overlay.set_state("processing")
                                 try:
                                     if not self.router.process(follow):
+                                        self._finalize_media_pause(follow)
                                         self.go_to_sleep(speak_farewell=True)
                                     else:
+                                        self._finalize_media_pause(follow)
                                         self.go_to_sleep(speak_farewell=False)
                                 finally:
                                     self.speech.overlay.set_state("idle")
                             else:
+                                self._resume_background_media_if_needed()
                                 self.go_to_sleep(speak_farewell=False)
                         else:
+                            self._resume_background_media_if_needed()
                             self.go_to_sleep(speak_farewell=False)
                 finally:
                     self.speech.set_user_interaction_active(False)
@@ -151,6 +156,8 @@ class Assistant:
                 if not self.running:
                     break
                 logger.error("Loop: %s", e, exc_info=True)
+                if self._media_paused_for_current_interaction:
+                    self._resume_background_media_if_needed()
                 if self.tray:
                     self.tray.update_tooltip("Listening error - retrying")
                 time.sleep(0.5)
@@ -160,7 +167,6 @@ class Assistant:
         self.speech.speak(FAREWELL)
         self.speech.stop()
         time.sleep(1)
-        os._exit(0)
 
     def clarify_intent_if_needed(self, cmd: str) -> str:
         """Prompts the user for clarification if the command transcript is ambiguous."""
@@ -205,3 +211,34 @@ class Assistant:
             logger.info("Heartbeat: listening for wake words.")
             if self.tray:
                 self.tray.update_tooltip("Sleeping" if self.sleeping else "Listening...")
+
+    def _pause_background_media(self):
+        if self.media.pause_for_assistant():
+            logger.info("Background media paused for active listening.")
+            self._media_paused_for_current_interaction = True
+            return True
+        return False
+
+    def _resume_background_media_if_needed(self):
+        try:
+            if self.media.resume_after_assistant():
+                logger.info("Background media resumed after active listening.")
+            self._media_paused_for_current_interaction = False
+        except Exception:
+            logger.exception("Failed to resume background media after active listening.")
+
+    def _finalize_media_pause(self, cmd: str):
+        if self._command_is_media_related(cmd):
+            self.media.clear_assistant_pause()
+            self._media_paused_for_current_interaction = False
+        else:
+            self._resume_background_media_if_needed()
+
+    def _command_is_media_related(self, cmd: str) -> bool:
+        text = (cmd or "").lower()
+        media_keywords = [
+            "play", "spotify", "youtube", "yt", "song", "music", "track",
+            "playlist", "album", "artist", "podcast", "pause", "resume",
+            "next track", "previous track", "video"
+        ]
+        return any(keyword in text for keyword in media_keywords)

@@ -10,7 +10,6 @@ import ctypes
 import pyttsx3
 import speech_recognition as sr
 import edge_tts
-import aiohttp
 import uuid
 
 from src.config.settings import (
@@ -49,11 +48,14 @@ class SpeechEngine:
         self._tts_thread = threading.Thread(target=self._tts_loop, name="BabyTTS", daemon=True)
         self._tts_thread.start()
         self._tts_ready.wait(timeout=5)
+        self._mic_ready = False
 
         # Calibrate microphone once for ambient noise on startup using persistent context
-        self.mic = sr.Microphone()
+        self.mic = None
         try:
+            self.mic = sr.Microphone()
             self.mic.__enter__()
+            self._mic_ready = True
             logger.info("Calibrating microphone for ambient noise...")
             self.rec.adjust_for_ambient_noise(self.mic, duration=1.0)
             logger.info("Microphone calibrated. Energy threshold set to: %s", self.rec.energy_threshold)
@@ -72,6 +74,7 @@ class SpeechEngine:
                 self.mic.__exit__(None, None, None)
             except Exception:
                 pass
+            self._mic_ready = False
         if hasattr(self, "overlay") and self.overlay:
             self.overlay.stop()
 
@@ -87,7 +90,6 @@ class SpeechEngine:
         if self.stopped or not text:
             return
         logger.info("Say: %s", text)
-        print(f"  Baby: {text}")
 
         done = threading.Event()
         with self._audio_lock:
@@ -113,6 +115,8 @@ class SpeechEngine:
 
     def _listen(self, timeout, phrase_time_limit, mode):
         with self._audio_lock:
+            if not self._ensure_microphone_ready(mode):
+                return ""
             try:
                 # Use the already opened persistent microphone stream
                 audio = self.rec.listen(self.mic, timeout=timeout, phrase_time_limit=phrase_time_limit)
@@ -122,7 +126,6 @@ class SpeechEngine:
                 if self.overlay.user_interaction_active:
                     self.overlay.set_state("thinking")
                 text = self.rec.recognize_google(audio).lower().strip()
-                print(f"  You: {text}")
                 logger.info("Heard %s: %s", mode, text)
                 return text
             except sr.WaitTimeoutError:
@@ -139,6 +142,22 @@ class SpeechEngine:
             except Exception:
                 self._mic_failures += 1
                 logger.exception("%s listening failed. Failure count: %s", mode.capitalize(), self._mic_failures)
+                
+                # Attempt to self-heal the PyAudio stream
+                try:
+                    self.mic.__exit__(None, None, None)
+                except Exception:
+                    pass
+                self._mic_ready = False
+                try:
+                    self.mic = sr.Microphone()
+                    self.mic.__enter__()
+                    self._mic_ready = True
+                    logger.info("Self-healed microphone stream successfully.")
+                except Exception:
+                    self._mic_ready = False
+                    logger.exception("Failed to re-initialize microphone stream during self-healing.")
+                    
                 if self._mic_failures >= MIC_FAILURE_LIMIT:
                     logger.error("Microphone failed repeatedly; pausing before retry.")
                     time.sleep(MIC_FAILURE_PAUSE)
@@ -146,6 +165,26 @@ class SpeechEngine:
                 else:
                     time.sleep(MIC_RETRY_DELAY)
                 return ""
+
+    def _ensure_microphone_ready(self, mode: str) -> bool:
+        if self._mic_ready:
+            return True
+
+        self._mic_failures += 1
+        logger.warning(
+            "%s listening skipped because microphone is unavailable. Failure count: %s",
+            mode.capitalize(),
+            self._mic_failures,
+        )
+        if hasattr(self, "overlay") and self.overlay:
+            self.overlay.set_state("error")
+        if self._mic_failures >= MIC_FAILURE_LIMIT:
+            logger.error("Microphone unavailable after repeated listen attempts; pausing before retry.")
+            time.sleep(MIC_FAILURE_PAUSE)
+            self._mic_failures = 0
+        else:
+            time.sleep(MIC_RETRY_DELAY)
+        return False
 
     def _tts_loop(self):
         import pythoncom
@@ -172,58 +211,57 @@ class SpeechEngine:
             loop.close()
 
     async def _async_tts_loop(self, loop, engine, cache_dir):
-        async with aiohttp.ClientSession() as session:
-            while True:
-                job = await loop.run_in_executor(None, self._tts_jobs.get)
-                if job is None:
-                    break
+        while True:
+            job = await loop.run_in_executor(None, self._tts_jobs.get)
+            if job is None:
+                break
 
-                text, done = job
-                self.overlay.set_state("speaking")
+            text, done = job
+            self.overlay.set_state("speaking")
 
-                # Generate a unique path for the temp file
-                temp_audio_path = os.path.join(cache_dir, f"speech_{uuid.uuid4().hex}.mp3")
+            # Generate a unique path for the temp file
+            temp_audio_path = os.path.join(cache_dir, f"speech_{uuid.uuid4().hex}.mp3")
 
-                try:
-                    # Try high-quality neural Edge TTS (online)
-                    communicate = edge_tts.Communicate(text, EDGE_VOICE)
-                    await communicate.save(temp_audio_path)
+            try:
+                # Try high-quality neural Edge TTS (online)
+                communicate = edge_tts.Communicate(text, EDGE_VOICE)
+                await communicate.save(temp_audio_path)
 
-                    if os.path.exists(temp_audio_path):
+                if os.path.exists(temp_audio_path):
+                    with self._playbacks_lock:
+                        self._active_playbacks += 1
+
+                    def on_finish():
                         with self._playbacks_lock:
-                            self._active_playbacks += 1
-
-                        def on_finish():
-                            with self._playbacks_lock:
-                                self._active_playbacks -= 1
-                                if self._active_playbacks <= 0:
-                                    self.overlay.set_state("idle")
-                            done.set()
-
-                        self._play_mp3(temp_audio_path, on_finish)
-                    else:
-                        raise Exception("MP3 audio file was not created.")
-
-                except Exception as e:
-                    logger.warning("Neural Edge TTS failed or offline. Falling back to SAPI5. Error: %s", e)
-                    # Remove temp file if it was partially created
-                    try:
-                        if os.path.exists(temp_audio_path):
-                            os.remove(temp_audio_path)
-                    except Exception:
-                        pass
-
-                    # Fallback to offline SAPI5 (Microsoft pre-installed offline voices)
-                    try:
-                        if engine is None:
-                            engine = self._make_tts()
-                        engine.say(text)
-                        engine.runAndWait()
-                    except Exception:
-                        logger.exception("Offline SAPI5 TTS fallback failed.")
-                    finally:
-                        self.overlay.set_state("idle")
+                            self._active_playbacks -= 1
+                            if self._active_playbacks <= 0:
+                                self.overlay.set_state("idle")
                         done.set()
+
+                    self._play_mp3(temp_audio_path, on_finish)
+                else:
+                    raise Exception("MP3 audio file was not created.")
+
+            except Exception as e:
+                logger.warning("Neural Edge TTS failed or offline. Falling back to SAPI5. Error: %s", e)
+                # Remove temp file if it was partially created
+                try:
+                    if os.path.exists(temp_audio_path):
+                        os.remove(temp_audio_path)
+                except Exception:
+                    pass
+
+                # Fallback to offline SAPI5 (Microsoft pre-installed offline voices)
+                try:
+                    if engine is None:
+                        engine = self._make_tts()
+                    engine.say(text)
+                    engine.runAndWait()
+                except Exception:
+                    logger.exception("Offline SAPI5 TTS fallback failed.")
+                finally:
+                    self.overlay.set_state("idle")
+                    done.set()
 
     def _play_mp3(self, file_path, on_finish=None):
         def play_thread():

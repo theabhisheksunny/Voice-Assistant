@@ -1,5 +1,7 @@
 """Logging setup."""
-import logging, os
+import logging
+import os
+from logging.handlers import RotatingFileHandler
 
 def setup_logging():
     from src.config.settings import PERSIST_DIR
@@ -9,7 +11,12 @@ def setup_logging():
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         handlers=[
-            logging.FileHandler(os.path.join(log_dir, "assistant.log"), encoding="utf-8"),
+            RotatingFileHandler(
+                os.path.join(log_dir, "assistant.log"),
+                maxBytes=2_000_000,
+                backupCount=5,
+                encoding="utf-8",
+            ),
             logging.StreamHandler(),
         ],
     )

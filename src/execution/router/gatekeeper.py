@@ -2,6 +2,7 @@
 Risk Gatekeeper - intercepts execution requests and performs risk assessment & human-in-the-loop (HITL) checks.
 """
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -39,10 +40,7 @@ class RiskGatekeeper:
                 logger.warning(f"Gatekeeper: Action '{capability_name}' blocked due to timeout/no response.")
                 return False
                 
-            response = response.lower().strip()
-            positive_words = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "go ahead", "do it", "haan", "allow"]
-            
-            if any(word in response for word in positive_words):
+            if self._is_affirmative(response):
                 self.speech.speak("Proceeding.")
                 logger.info(f"Gatekeeper: User approved execution of '{capability_name}'")
                 return True
@@ -54,3 +52,13 @@ class RiskGatekeeper:
             # If no speech engine is bound, default to unsafe block for High/Medium risk
             logger.warning(f"Gatekeeper: Blocked '{capability_name}' because speech engine is not present for confirmation.")
             return False
+
+    def _is_affirmative(self, response: str) -> bool:
+        """Return True only for clear approvals, with negative phrases taking precedence."""
+        normalized = response.lower().strip()
+        negative_pattern = r"\b(no|nope|nah|cancel|stop|don't|do not|not|never|deny|reject)\b"
+        if re.search(negative_pattern, normalized):
+            return False
+
+        positive_pattern = r"\b(yes|yeah|yep|yup|sure|ok|okay|confirm|go ahead|do it|haan|allow|proceed)\b"
+        return re.search(positive_pattern, normalized) is not None

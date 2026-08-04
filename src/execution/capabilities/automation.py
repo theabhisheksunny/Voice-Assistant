@@ -1,5 +1,8 @@
 """Automation handler - windows, typing, shortcuts, files, media."""
-import os, time, pyautogui
+import os
+import time
+import pyautogui
+from src.media.media_session import get_media_controller
 
 HOME = os.path.expanduser("~")
 
@@ -20,9 +23,48 @@ class AutoHandler:
     def fullscreen(self): pyautogui.press("f11"); self.s.speak("Done.")
 
     # Media
-    def media_toggle(self): pyautogui.press("playpause"); self.s.speak("Toggled.")
-    def media_next(self): pyautogui.press("nexttrack"); self.s.speak("Playing next track.")
-    def media_prev(self): pyautogui.press("prevtrack"); self.s.speak("Playing previous track.")
+    def media_toggle(self):
+        if get_media_controller().toggle_play_pause():
+            self.s.speak("Toggled.")
+            return True
+        self.s.speak("I couldn't control media playback.")
+        return False
+
+    def media_pause(self):
+        controller = get_media_controller()
+        if not controller.get_active_media_source():
+            self.s.speak("Nothing is playing.")
+            return True
+        if controller.toggle_play_pause():
+            self.s.speak("Paused.")
+            return True
+        self.s.speak("I couldn't pause playback.")
+        return False
+
+    def media_resume(self):
+        controller = get_media_controller()
+        if controller.get_active_media_source():
+            self.s.speak("Playback is already active.")
+            return True
+        if controller.toggle_play_pause():
+            self.s.speak("Resumed.")
+            return True
+        self.s.speak("I couldn't resume playback.")
+        return False
+
+    def media_next(self):
+        if get_media_controller().next_track():
+            self.s.speak("Playing next track.")
+            return True
+        self.s.speak("I couldn't skip to the next track.")
+        return False
+
+    def media_prev(self):
+        if get_media_controller().previous_track():
+            self.s.speak("Playing previous track.")
+            return True
+        self.s.speak("I couldn't go to the previous track.")
+        return False
 
     # Typing
     def type_text(self, cmd):
