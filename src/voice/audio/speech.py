@@ -26,6 +26,8 @@ from src.config.settings import (
     TTS_TIMEOUT,
     VOICE_INDEX,
     EDGE_VOICE,
+    STT_FALLBACKS,
+    STT_PROVIDER,
 )
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,9 @@ class SpeechEngine:
         self.stopped = False
         self._audio_lock = threading.RLock()
         self._mic_failures = 0
+        self._last_stt_provider = None
+        self._last_stt_error = None
+        self._last_unrecognized_log = 0.0
         self._tts_jobs = queue.Queue()
         self._tts_ready = threading.Event()
         self._active_playbacks = 0
@@ -125,7 +130,7 @@ class SpeechEngine:
                     return ""
                 if self.overlay.user_interaction_active:
                     self.overlay.set_state("thinking")
-                text = self.rec.recognize_google(audio).lower().strip()
+                text = self._recognize_audio(audio).lower().strip()
                 logger.info("Heard %s: %s", mode, text)
                 return text
             except sr.WaitTimeoutError:
@@ -133,7 +138,7 @@ class SpeechEngine:
                 return ""
             except sr.UnknownValueError:
                 self._mic_failures = 0
-                logger.info("%s audio heard but Google could not understand it.", mode.capitalize())
+                self._log_unrecognized_audio(mode)
                 return ""
             except sr.RequestError as e:
                 logger.warning("Speech recognition service error: %s", e)
@@ -165,6 +170,58 @@ class SpeechEngine:
                 else:
                     time.sleep(MIC_RETRY_DELAY)
                 return ""
+
+    def _log_unrecognized_audio(self, mode: str):
+        now = time.time()
+        if mode != "passive" or now - self._last_unrecognized_log >= 30:
+            logger.info("%s audio heard but configured STT providers could not understand it.", mode.capitalize())
+            self._last_unrecognized_log = now
+
+    def get_diagnostics(self) -> dict:
+        """Return lightweight runtime state for tray diagnostics and tests."""
+        return {
+            "microphone_ready": self._mic_ready,
+            "microphone_failures": self._mic_failures,
+            "stt_provider": self._last_stt_provider,
+            "stt_error": self._last_stt_error,
+            "tts_queue_size": self._tts_jobs.qsize(),
+            "active_playbacks": self._active_playbacks,
+        }
+
+    def _recognize_audio(self, audio) -> str:
+        providers = [STT_PROVIDER, *STT_FALLBACKS]
+        seen = set()
+        errors = []
+        for provider in providers:
+            provider = (provider or "").lower().strip()
+            if not provider or provider in seen:
+                continue
+            seen.add(provider)
+            try:
+                text = self._recognize_with_provider(audio, provider)
+                self._last_stt_provider = provider
+                self._last_stt_error = None
+                return text
+            except sr.UnknownValueError:
+                raise
+            except sr.RequestError as e:
+                errors.append(f"{provider}: {e}")
+                logger.warning("Speech recognition provider '%s' failed: %s", provider, e)
+            except Exception as e:
+                errors.append(f"{provider}: {e}")
+                logger.warning("Speech recognition provider '%s' unavailable: %s", provider, e)
+
+        self._last_stt_error = "; ".join(errors) if errors else "No STT provider configured."
+        if errors:
+            raise sr.RequestError(self._last_stt_error)
+        raise sr.UnknownValueError()
+
+    def _recognize_with_provider(self, audio, provider: str) -> str:
+        if provider == "google":
+            return self.rec.recognize_google(audio)
+        if provider in {"sphinx", "pocketsphinx"}:
+            return self.rec.recognize_sphinx(audio)
+        raise ValueError(f"Unsupported STT provider: {provider}")
 
     def _ensure_microphone_ready(self, mode: str) -> bool:
         if self._mic_ready:

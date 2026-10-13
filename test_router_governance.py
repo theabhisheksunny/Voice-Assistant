@@ -1,5 +1,6 @@
 import unittest
 import os
+import time
 from unittest import mock
 from PIL import Image, ImageDraw
 
@@ -376,13 +377,16 @@ class RouterGovernanceTests(unittest.TestCase):
         with apps._shortcut_lock:
             old_cache = dict(apps._shortcut_cache)
             old_ready = apps._shortcut_index_ready.is_set()
+            old_time = apps._last_index_time
             apps._shortcut_cache = {"google chrome": r"C:\Fake\Google Chrome.lnk"}
             apps._shortcut_index_ready.set()
+            apps._last_index_time = time.time()  # fresh: suppress refresh-on-miss
         try:
             self.assertIsNone(apps.find_app_shortcut("google", allow_partial=False))
         finally:
             with apps._shortcut_lock:
                 apps._shortcut_cache = old_cache
+                apps._last_index_time = old_time
                 if old_ready:
                     apps._shortcut_index_ready.set()
                 else:
@@ -392,14 +396,17 @@ class RouterGovernanceTests(unittest.TestCase):
         with apps._shortcut_lock:
             old_cache = dict(apps._shortcut_cache)
             old_ready = apps._shortcut_index_ready.is_set()
+            old_time = apps._last_index_time
             apps._shortcut_cache = {"google chrome": r"C:\Fake\Google Chrome.lnk"}
             apps._shortcut_index_ready.set()
+            apps._last_index_time = time.time()  # fresh: suppress refresh-on-miss
         try:
             self.assertEqual(apps.find_app_shortcut("chrome"), r"C:\Fake\Google Chrome.lnk")
             self.assertIsNone(apps.find_app_shortcut("goo"))
         finally:
             with apps._shortcut_lock:
                 apps._shortcut_cache = old_cache
+                apps._last_index_time = old_time
                 if old_ready:
                     apps._shortcut_index_ready.set()
                 else:

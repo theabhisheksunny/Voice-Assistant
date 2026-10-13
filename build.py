@@ -9,7 +9,7 @@ if not os.path.exists(ICON):
     create_logo()
 PyInstaller.__main__.run([
     "main.py", "--onefile", "--noconsole", "--name=VoiceAssistant",
-    f"--icon={ICON}", "--add-data=src;src", "--uac-admin",
+    f"--icon={ICON}", "--add-data=src;src",
     "--hidden-import=pyttsx3.drivers", "--hidden-import=pyttsx3.drivers.sapi5",
     "--hidden-import=comtypes", "--hidden-import=pycaw", "--hidden-import=pystray",
     "--hidden-import=PIL", "--collect-all=pyttsx3", "--collect-all=comtypes",

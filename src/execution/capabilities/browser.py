@@ -1,15 +1,29 @@
+"""Media playback and Spotify desktop control.
+
+This module focuses on media playback: the ``play`` orchestrator and the
+Spotify desktop automation it relies on. The former general web-navigation
+helpers (``handle_website``, ``search``, ``browse``, ``maps``, ``news``,
+``translate``, ``fallback``) now live in
+``src.execution.capabilities.web_navigation`` and are re-exported here so
+existing imports (e.g. ``from ...browser import handle_website``) and tests
+continue to work unchanged.
+
+Spotify helpers and ``play`` are intentionally kept together in this module's
+namespace: ``play`` resolves them (and the module globals ``MusicResolver``,
+``get_media_controller``, ``subprocess``, ``time``, ``threading``) by name, so
+co-locating them preserves behavior and test-patch semantics exactly.
+"""
 import logging
-import webbrowser
-import random
-import requests
-import re
 import os
+import re
 import subprocess
 import threading
 import time
-import psutil
+import webbrowser
 from urllib.parse import quote_plus, urlencode
-from src.config.websites import WEBSITES
+
+import psutil
+
 from src.media.media_session import get_media_controller
 from src.media.resolver.music_resolver import MusicResolver
 from src.media.resolver.spotify_query import (
@@ -18,6 +32,19 @@ from src.media.resolver.spotify_query import (
     clean_spotify_query,
     spotify_search_uri,
     spotify_web_url_from_uri,
+)
+
+# Re-export web-navigation capabilities so existing imports/tests keep working.
+from src.execution.capabilities.web_navigation import (  # noqa: F401
+    _clean,
+    _get_first_youtube_video,
+    browse,
+    fallback,
+    handle_website,
+    maps,
+    news,
+    search,
+    translate,
 )
 
 _LAST_PLAYED_SPOTIFY_TARGET = None
@@ -144,7 +171,7 @@ def ensure_spotify_launched() -> bool:
     Returns True only when this call launched Spotify."""
     if is_spotify_running():
         return False
-    
+
     spotify_path = find_spotify_exe()
     if spotify_path:
         try:
@@ -152,7 +179,7 @@ def ensure_spotify_launched() -> bool:
             return True
         except Exception:
             logger.exception("Failed to launch Spotify executable: %s", spotify_path)
-            
+
     # Try shortcut lookup from app launcher capability
     try:
         from src.execution.capabilities.apps import find_app_shortcut
@@ -169,7 +196,7 @@ def ensure_spotify_launched() -> bool:
         return True
     except Exception:
         logger.exception("Failed to launch Spotify protocol.")
-        
+
     return False
 
 
@@ -205,54 +232,9 @@ def _spotify_search_uri(kind: str, term: str) -> str:
     return spotify_search_uri(kind, term)
 
 
-def handle_website(speech, cmd: str) -> bool:
-    cmd_clean = cmd.lower().strip()
-    explicit_open = False
-    for prefix in ["open to ", "open ", "launch ", "start ", "run ", "go to ", "visit "]:
-        if cmd_clean.startswith(prefix):
-            cmd_clean = cmd_clean[len(prefix):].strip()
-            explicit_open = True
-            break
-
-    # 1. Match from registered websites (supporting substring searches like telegram/whatsapp)
-    for name, url in WEBSITES.items():
-        if name == cmd_clean or cmd_clean == name or name in cmd_clean or cmd_clean in name:
-            webbrowser.open(url)
-            speech.speak(f"Opening {name} on the web.")
-            return True
-
-    # 2. Match exact domain formats (e.g., gitlab.com, yahoo.co.uk)
-    if "." in cmd_clean and " " not in cmd_clean:
-        url = cmd_clean if cmd_clean.startswith("http") else f"https://{cmd_clean}"
-        webbrowser.open(url)
-        speech.speak(f"Opening {cmd_clean}.")
-        return True
-
-    # 3. Dynamic fallback: try opening www.[target].com
-    if explicit_open and " " not in cmd_clean and cmd_clean.isalnum():
-        webbrowser.open(f"https://www.{cmd_clean}.com")
-        speech.speak(f"Opening {cmd_clean} on the web.")
-        return True
-
-    return False
-
-
-def _get_first_youtube_video(query: str) -> str:
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
-    }
-    url = f"https://www.youtube.com/results?{urlencode({'search_query': query})}"
-    try:
-        r = requests.get(url, headers=headers, timeout=5)
-        matches = re.findall(r'"videoId"\s*:\s*"([^"]+)"', r.text)
-        if matches:
-            return matches[0]
-    except Exception:
-        pass
-    return None
-
-
 def _get_first_spotify_track(query: str) -> str:
+    import requests
+
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
@@ -289,7 +271,7 @@ def _open_spotify_uri(uri: str, spotify_installed: bool):
             return
         except Exception:
             logger.exception("Failed to open Spotify URI through shell: %s", uri)
-            
+
     # Fallback to web link if not installed or shell launch fails
     if uri.startswith("spotify:"):
         if uri.endswith(":play"):
@@ -297,6 +279,8 @@ def _open_spotify_uri(uri: str, spotify_installed: bool):
         webbrowser.open(spotify_web_url_from_uri(uri))
     else:
         webbrowser.open(uri)
+
+
 def _send_keys_to_hwnd(hwnd, keys):
     try:
         import ctypes
@@ -305,14 +289,14 @@ def _send_keys_to_hwnd(hwnd, keys):
         GetForegroundWindow = ctypes.windll.user32.GetForegroundWindow
         SetForegroundWindow = ctypes.windll.user32.SetForegroundWindow
         keybd_event = ctypes.windll.user32.keybd_event
-        
+
         # Virtual Key Codes mapping
         vk_map = {
             'tab': 0x09,
             'enter': 0x0D,
             'space': 0x20
         }
-        
+
         prev_hwnd = GetForegroundWindow()
         if prev_hwnd != hwnd:
             # Alt key release trick to bypass Windows SetForegroundWindow lock
@@ -398,22 +382,23 @@ def _play_target_via_focus(max_wait: float = 15.0, force_attempt: bool = False, 
         import ctypes
         import psutil
         import time
-        
+
         EnumWindows = ctypes.windll.user32.EnumWindows
         EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_int, ctypes.c_int)
         GetWindowThreadProcessId = ctypes.windll.user32.GetWindowThreadProcessId
         IsWindowVisible = ctypes.windll.user32.IsWindowVisible
         GetWindowTextLengthW = ctypes.windll.user32.GetWindowTextLengthW
         ShowWindow = ctypes.windll.user32.ShowWindow
-        
+
         start_time = time.time()
         success = False
         was_audible_at_start = _spotify_is_audible()
         logger.info("Autoplay background thread started.")
-        
+
         while time.time() - start_time < max_wait:
             # 1. Find the Spotify window handle
             spotify_hwnds = []
+
             def foreach_window(hwnd, lParam):
                 if IsWindowVisible(hwnd) and GetWindowTextLengthW(hwnd) > 0:
                     pid = ctypes.c_ulong()
@@ -435,21 +420,21 @@ def _play_target_via_focus(max_wait: float = 15.0, force_attempt: bool = False, 
                     except Exception:
                         pass
                 return True
-                
+
             EnumWindows(EnumWindowsProc(foreach_window), 0)
-            
+
             if spotify_hwnds:
                 spotify_hwnd = spotify_hwnds[0]
                 logger.info("Found Spotify window: %s. Verifying playback...", spotify_hwnd)
                 _dismiss_spotify_dialogs()
-                
+
                 # Check if audio is already playing
                 active_src = get_media_controller().get_active_media_source()
                 if not force_attempt and active_src and active_src.get("process") in SPOTIFY_PROCESSES:
                     logger.info("Spotify is already playing audio. Autoplay success!")
                     success = True
                     break
-                    
+
                 # Restore window (9 = SW_RESTORE)
                 try:
                     ShowWindow(spotify_hwnd, 9)
@@ -468,7 +453,7 @@ def _play_target_via_focus(max_wait: float = 15.0, force_attempt: bool = False, 
                         logger.info("Autoplay success after UI Automation play button.")
                         success = True
                         break
-                    
+
                 key_sequences = [("Enter", ["enter"]), ("Tab + Enter", ["tab", "enter"])]
                 if not was_audible_at_start:
                     key_sequences.append(("Space", ["space"]))
@@ -495,12 +480,12 @@ def _play_target_via_focus(max_wait: float = 15.0, force_attempt: bool = False, 
                         break
             else:
                 logger.info("Spotify window not found yet. Retrying...")
-                
+
             time.sleep(1.0)
-            
+
         if not success:
             logger.warning("Autoplay background thread timed out without starting audio.")
-            
+
     except Exception as e:
         logger.exception("Autoplay background thread crashed: %s", e)
 
@@ -543,7 +528,7 @@ def _play_spotify_resolved_item(speech, kind: str, term: str, spotify_installed:
 
 def play(speech, cmd: str):
     cmd_lower = cmd.lower().strip()
-    
+
     # Determine platform
     is_spotify = "spotify" in cmd_lower
     # Suffixes to strip (order matters: longer ones first)
@@ -553,7 +538,7 @@ def play(speech, cmd: str):
         " on yt", " yt",
         " for me", " please"
     ]
-    
+
     q = cmd_lower
     changed = True
     while changed:
@@ -563,7 +548,7 @@ def play(speech, cmd: str):
                 q = q[:-len(s)].strip()
                 changed = True
                 break
-                
+
     # Prefixes to strip
     prefixes = [
         "play ", "put on ", "start ", "open ", "run "
@@ -588,7 +573,7 @@ def play(speech, cmd: str):
             get_media_controller().toggle_play_pause()
             _speak_spotify_state(speech, True, f"Resuming your {q or 'music'} on Spotify.")
             return
-            
+
         _LAST_PLAYED_SPOTIFY_TARGET = q
         spotify_path = find_spotify_exe()
         has_shortcut = False
@@ -598,7 +583,7 @@ def play(speech, cmd: str):
         except Exception:
             pass
         spotify_installed = (spotify_path is not None) or is_spotify_running() or has_shortcut
-        
+
         # Ensure Spotify is launched first
         launched_now = False
         if spotify_installed:
@@ -644,7 +629,7 @@ def play(speech, cmd: str):
                     speech.speak(f"Searching for {kind} {term} on Spotify.")
                 else:
                     speech.speak(f"Searching for {kind} {term} on Spotify Web player.")
-                    
+
         if is_container and spotify_installed and not autoplay_monitor_started:
             threading.Thread(target=_play_target_via_focus, daemon=True).start()
     else:
@@ -661,65 +646,3 @@ def play(speech, cmd: str):
             else:
                 webbrowser.open(f"https://www.youtube.com/results?{urlencode({'search_query': q})}")
                 speech.speak(f"Searching for {q} on YouTube.")
-
-
-def search(speech, cmd: str):
-    if any(w in cmd for w in ["youtube","on youtube"]):
-        q = _clean(cmd, ["search","on youtube","youtube","find","for"])
-        webbrowser.open(f"https://www.youtube.com/results?{urlencode({'search_query': q})}")
-        speech.speak(f"YouTube search: {q}.")
-    else:
-        q = _clean(cmd, ["search","google","find","look up","lookup","for me"])
-        webbrowser.open(f"https://www.google.com/search?{urlencode({'q': q})}" if q else "https://www.google.com")
-        speech.speak(f"Searching {q}." if q else "Opening Google.")
-
-
-def browse(speech, cmd: str):
-    q = _clean(cmd, ["show me","browse","go to","visit","navigate","open","in browser"])
-    if not q:
-        webbrowser.open("https://www.google.com"); speech.speak("Opening browser."); return
-    if "." in q and " " not in q:
-        webbrowser.open(q if q.startswith("http") else f"https://{q}")
-        speech.speak(f"Opening {q}.")
-    else:
-        webbrowser.open(f"https://www.google.com/search?{urlencode({'q': q})}")
-        speech.speak(f"Searching {q}.")
-
-
-def maps(speech, cmd: str):
-    q = _clean(cmd, ["map","maps","direction","directions","navigate to","where is","show","open","to"])
-    url = f"https://www.google.com/maps/search/{quote_plus(q)}" if q else "https://www.google.com/maps"
-    webbrowser.open(url)
-    speech.speak(f"Maps: {q}." if q else "Opening Maps.")
-
-
-def news(speech, cmd: str):
-    q = _clean(cmd, ["news","show","latest","open","about","headlines","today"])
-    url = f"https://news.google.com/search?{urlencode({'q': q})}" if q else "https://news.google.com"
-    webbrowser.open(url)
-    speech.speak(f"News about {q}." if q else "Opening news.")
-
-
-def translate(speech, cmd: str):
-    q = _clean(cmd, ["translate","translation","meaning of","what is"])
-    url = f"https://translate.google.com/?{urlencode({'sl': 'auto', 'tl': 'en', 'text': q})}" if q else "https://translate.google.com"
-    webbrowser.open(url)
-    speech.speak(f"Translating {q}." if q else "Opening Translate.")
-
-
-def fallback(speech, cmd: str, reason: str = ""):
-    if reason:
-        speech.speak(reason)
-        webbrowser.open(f"https://www.google.com/search?{urlencode({'q': cmd})}")
-        return
-    speech.speak(random.choice([
-        "Let me search that.",
-        "Looking that up.",
-        "Searching.",
-    ]))
-    webbrowser.open(f"https://www.google.com/search?{urlencode({'q': cmd})}")
-
-
-def _clean(cmd, words):
-    for w in words: cmd = cmd.replace(w,"")
-    return cmd.strip()

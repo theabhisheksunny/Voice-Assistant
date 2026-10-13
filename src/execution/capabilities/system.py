@@ -17,6 +17,7 @@ from comtypes import CLSCTX_ALL
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 from urllib.parse import quote
 from src.execution.router.gatekeeper import RiskGatekeeper
+from src.cognition.memory.preferences import UserMemory
 
 logger = logging.getLogger(__name__)
 HOME = os.path.expanduser("~")
@@ -60,6 +61,7 @@ class SystemHandler:
         self.s = speech
         self._timer_lock = threading.Lock()
         self._active_timers = 0
+        self.memory = UserMemory()
 
     # Power
     def shutdown(self):
@@ -390,7 +392,7 @@ class SystemHandler:
 
     # Weather
     def weather(self, cmd):
-        city = self._weather_city(cmd)
+        city = self._weather_city(cmd) or self.memory.get("weather_city", "")
         location = city or ""
         try:
             r = requests.get(f"https://wttr.in/{quote(location)}?format=j1", timeout=10)
@@ -412,6 +414,23 @@ class SystemHandler:
             logger.exception("Weather request failed.")
             self.s.speak("Weather unavailable.")
 
+    def set_default_weather_city(self, cmd: str):
+        city = self._preference_value(cmd, [
+            "set default weather city to",
+            "set weather city to",
+            "remember my weather city as",
+            "remember my city as",
+            "set default location to",
+        ])
+        if not city:
+            self.s.speak("Please tell me the city to remember.")
+            return False
+        if self.memory.set("weather_city", city):
+            self.s.speak(f"I'll use {city.title()} for weather.")
+            return True
+        self.s.speak("I couldn't save that preference.")
+        return False
+
     def tell_time(self): self.s.speak(f"{datetime.datetime.now().strftime('%I:%M %p')}.")
     def tell_date(self): self.s.speak(f"{datetime.datetime.now().strftime('%A, %B %d, %Y')}.")
     def tell_day(self): self.s.speak(f"Today is {datetime.datetime.now().strftime('%A')}.")
@@ -425,6 +444,13 @@ class SystemHandler:
         text = re.sub(r"\b(in|at|for|of)\b", " ", text)
         text = re.sub(r"\s+", " ", text).strip()
         return text
+
+    def _preference_value(self, cmd: str, prefixes: list) -> str:
+        text = (cmd or "").lower().strip()
+        for prefix in prefixes:
+            if text.startswith(prefix):
+                return cmd[len(prefix):].strip()
+        return ""
 
     def _weather_area_name(self, area):
         name = self._nested_weather_value(area, "areaName") or "your current location"

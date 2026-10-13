@@ -56,8 +56,45 @@ The main logs are:
 - `logs/startup_error.log`
 - `logs/audit.jsonl`
 - `logs/consent_store.json`
+- `assistant_settings.json`
+- `memory/preferences.json`
 
 These files are runtime artifacts and are recreated as needed.
+
+## Runtime Preferences
+
+Use the tray menu item `Open Settings` to create or edit `assistant_settings.json`.
+Common overrides:
+
+```json
+{
+  "WAKE_WORDS": ["hey baby", "computer"],
+  "ENERGY_THRESHOLD": 2200,
+  "EDGE_VOICE": "en-IN-NeerjaNeural",
+  "STT_PROVIDER": "google",
+  "STT_FALLBACKS": ["sphinx"],
+  "AUDIT_ENABLED": true,
+  "AUDIT_REDACT_COMMANDS": true,
+  "REQUIRE_ADMIN": false,
+  "DRY_RUN_MODE": false
+}
+```
+
+The packaged app now runs without admin by default. Set `REQUIRE_ADMIN` to `true`
+or launch with `BABY_REQUIRE_ADMIN=1` if you want startup elevation.
+
+## Safe Live Command Testing
+
+Typed dry-run testing sends a command through the same router without using the
+microphone and without executing side-effecting actions:
+
+```bat
+venv\Scripts\python.exe -m src.execution.surfaces.typed_command open notepad --json
+venv\Scripts\python.exe -m src.execution.surfaces.typed_command "what time is it" --json
+```
+
+Add `--execute` only when you intentionally want the command to perform real
+desktop/browser/system actions.
 
 ## Test And Lint
 

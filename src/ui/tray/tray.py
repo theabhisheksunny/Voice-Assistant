@@ -1,6 +1,8 @@
 """System Tray - runs silently, no window, no taskbar."""
 import logging
 import os
+import json
+import datetime
 import threading
 
 from PIL import Image, ImageDraw
@@ -28,6 +30,8 @@ class TrayApp:
                 MenuItem("Voice Assistant", None, enabled=False),
                 MenuItem(lambda item: "Status: Sleeping (Click to Wake)" if self.assistant.sleeping else "Status: Active (Click to Sleep)", self._toggle_sleep),
                 Menu.SEPARATOR,
+                MenuItem("Open Settings", self._open_settings),
+                MenuItem("Open Diagnostics", self._open_diagnostics),
                 MenuItem("Open Notes", self._open_notes),
                 MenuItem("Open Logs", self._open_logs),
                 MenuItem("About", self._about),
@@ -109,6 +113,48 @@ class TrayApp:
             os.startfile(p)
         except Exception:
             logger.exception("Failed to open notes.")
+
+    def _open_settings(self, icon=None, item=None):
+        try:
+            from src.config.settings import USER_SETTINGS_FILE
+            if not os.path.exists(USER_SETTINGS_FILE):
+                os.makedirs(os.path.dirname(USER_SETTINGS_FILE), exist_ok=True)
+                with open(USER_SETTINGS_FILE, "w", encoding="utf-8") as f:
+                    json.dump({}, f, indent=2)
+            os.startfile(USER_SETTINGS_FILE)
+        except Exception:
+            logger.exception("Failed to open settings.")
+
+    def _open_diagnostics(self, icon=None, item=None):
+        try:
+            diagnostics_path = os.path.join(PERSIST_DIR, "logs", "diagnostics.json")
+            os.makedirs(os.path.dirname(diagnostics_path), exist_ok=True)
+            payload = {
+                "timestamp": datetime.datetime.now().isoformat(),
+                "assistant": {
+                    "running": getattr(self.assistant, "running", None),
+                    "sleeping": getattr(self.assistant, "sleeping", None),
+                },
+                "speech": self._speech_diagnostics(),
+                "media": self._media_diagnostics(),
+            }
+            with open(diagnostics_path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2)
+            os.startfile(diagnostics_path)
+        except Exception:
+            logger.exception("Failed to open diagnostics.")
+
+    def _speech_diagnostics(self):
+        speech = getattr(self.assistant, "speech", None)
+        if speech and hasattr(speech, "get_diagnostics"):
+            return speech.get_diagnostics()
+        return {}
+
+    def _media_diagnostics(self):
+        media = getattr(self.assistant, "media", None)
+        if media and hasattr(media, "get_session_state"):
+            return media.get_session_state()
+        return {}
 
     def _open_logs(self, icon=None, item=None):
         try:

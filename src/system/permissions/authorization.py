@@ -4,6 +4,7 @@ Authorization Manager - manages permission lifetimes, capability authorizations,
 import os
 import json
 import logging
+import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -18,8 +19,7 @@ class AuthorizationManager:
         
         self.consents = {}
         self.trusted_apps = {"calc.exe", "notepad.exe", "cmd.exe", "explorer.exe", "spotify.exe", "chrome.exe"}
-        self.tokens = {}  # Simulated OAuth token store
-        
+
         self._load_consents()
 
     def _load_consents(self):
@@ -60,7 +60,8 @@ class AuthorizationManager:
             return True
 
         # Check if consent exists in local memory
-        if self.consents.get(consent_key, False):
+        consent = self.consents.get(consent_key, False)
+        if consent is True or (isinstance(consent, dict) and consent.get("granted") is True):
             logger.info(f"Authorization check passed for {consent_key}")
             return True
             
@@ -73,28 +74,38 @@ class AuthorizationManager:
 
     def grant_consent(self, capability_name: str, scope: str = "default"):
         consent_key = f"{capability_name}:{scope}"
-        self.consents[consent_key] = True
+        self.consents[consent_key] = {
+            "granted": True,
+            "granted_at": datetime.datetime.now().isoformat(),
+            "capability": capability_name,
+            "scope": scope,
+        }
         logger.info(f"Consent granted for {consent_key}")
         self._save_consents()
 
     def revoke_consent(self, capability_name: str, scope: str = "default"):
         consent_key = f"{capability_name}:{scope}"
-        self.consents[consent_key] = False
+        self.consents[consent_key] = {
+            "granted": False,
+            "revoked_at": datetime.datetime.now().isoformat(),
+            "capability": capability_name,
+            "scope": scope,
+        }
         logger.info(f"Consent revoked for {consent_key}")
         self._save_consents()
 
-    def get_oauth_token(self, service: str) -> str:
-        """Simulates retrieval of OAuth tokens, auto-refreshing if expired."""
-        token_info = self.tokens.get(service)
-        if not token_info:
-            logger.info(f"No token found for service: {service}. Requesting initial token.")
-            # Simulate initial token retrieval
-            self.tokens[service] = {"access_token": f"mock_access_{service}", "expires_at": 9999999999}
-            return self.tokens[service]["access_token"]
-        return token_info["access_token"]
+    def list_consents(self) -> dict:
+        """Return normalized consent records for diagnostics/settings UI."""
+        normalized = {}
+        for key, value in self.consents.items():
+            if isinstance(value, dict):
+                normalized[key] = dict(value)
+            else:
+                capability, _, scope = key.partition(":")
+                normalized[key] = {
+                    "granted": bool(value),
+                    "capability": capability,
+                    "scope": scope or "default",
+                }
+        return normalized
 
-    def refresh_oauth_token(self, service: str) -> bool:
-        """Refreshes simulated OAuth tokens."""
-        logger.info(f"Refreshing OAuth token for: {service}")
-        self.tokens[service] = {"access_token": f"mock_refreshed_{service}", "expires_at": 9999999999}
-        return True

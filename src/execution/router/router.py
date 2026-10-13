@@ -17,6 +17,7 @@ from src.system.permissions.authorization import AuthorizationManager
 from src.cognition.planner.planner import TaskPlanner
 from src.cognition.context.context import ContextManager
 from src.execution.verification.verification import VerificationEngine
+from src.execution.verification import verifiers as cap_verifiers
 from src.execution.recovery.recovery import RecoveryEngine
 from src.telemetry.audit.audit import AuditLogger
 from src.execution.router.gatekeeper import RiskGatekeeper
@@ -52,10 +53,15 @@ def intent_startswith(text: str, phrase: str) -> bool:
 
 
 def register_system_capabilities(registry: CapabilityRegistry, system_handler: SystemHandler):
-    registry.register("tell_time", system_handler.tell_time, {"risk_tier": "Low"})
-    registry.register("tell_day", system_handler.tell_day, {"risk_tier": "Low"})
-    registry.register("tell_date", system_handler.tell_date, {"risk_tier": "Low"})
-    registry.register("weather", system_handler.weather, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
+    registry.register("tell_time", system_handler.tell_time, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("tell_day", system_handler.tell_day, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("tell_date", system_handler.tell_date, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("weather", system_handler.weather, {"risk_tier": "Low", "parameters": {"cmd": "string"}, "dry_run_execute": True})
+    registry.register(
+        "set_default_weather_city",
+        system_handler.set_default_weather_city,
+        {"risk_tier": "Low", "parameters": {"cmd": "string"}},
+    )
     registry.register("screenshot", system_handler.screenshot, {"risk_tier": "Low"})
     registry.register("shutdown", system_handler.shutdown, {"risk_tier": "High", "required_autonomy": "assisted"})
     registry.register("restart", system_handler.restart, {"risk_tier": "High", "required_autonomy": "assisted"})
@@ -64,37 +70,37 @@ def register_system_capabilities(registry: CapabilityRegistry, system_handler: S
     registry.register("sleep_system", system_handler.sleep, {"risk_tier": "Medium"})
     registry.register("hibernate_system", system_handler.hibernate, {"risk_tier": "Medium"})
     registry.register("logoff_system", system_handler.logoff, {"risk_tier": "Medium"})
-    registry.register("toggle_mute", system_handler.toggle_mute, {"risk_tier": "Low"})
+    registry.register("toggle_mute", system_handler.toggle_mute, {"risk_tier": "Low", "verifier": cap_verifiers.verify_mute_toggle})
     registry.register("volume_up", system_handler.vol_up, {"risk_tier": "Low", "parameters": {"cmd": {"required": False}}})
     registry.register("volume_down", system_handler.vol_down, {"risk_tier": "Low", "parameters": {"cmd": {"required": False}}})
-    registry.register("set_volume", system_handler.set_volume_level, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
-    registry.register("volume_max", system_handler.vol_max, {"risk_tier": "Medium"})
+    registry.register("set_volume", system_handler.set_volume_level, {"risk_tier": "Low", "parameters": {"cmd": "string"}, "verifier": cap_verifiers.verify_volume_set})
+    registry.register("volume_max", system_handler.vol_max, {"risk_tier": "Medium", "verifier": cap_verifiers.verify_volume_max})
     registry.register("brightness_up", system_handler.bright_up, {"risk_tier": "Low"})
     registry.register("brightness_down", system_handler.bright_down, {"risk_tier": "Low"})
-    registry.register("set_brightness", system_handler.set_brightness_level, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
-    registry.register("battery_status", system_handler.battery, {"risk_tier": "Low"})
-    registry.register("system_status", system_handler.status, {"risk_tier": "Low"})
-    registry.register("disk_space", system_handler.disk, {"risk_tier": "Low"})
-    registry.register("ip_address", system_handler.ip, {"risk_tier": "Low"})
-    registry.register("system_uptime", system_handler.uptime, {"risk_tier": "Low"})
+    registry.register("set_brightness", system_handler.set_brightness_level, {"risk_tier": "Low", "parameters": {"cmd": "string"}, "verifier": cap_verifiers.verify_brightness_set})
+    registry.register("battery_status", system_handler.battery, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("system_status", system_handler.status, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("disk_space", system_handler.disk, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("ip_address", system_handler.ip, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("system_uptime", system_handler.uptime, {"risk_tier": "Low", "dry_run_execute": True})
     registry.register("wifi_off", system_handler.wifi_off, {"risk_tier": "Medium"})
     registry.register("wifi_on", system_handler.wifi_on, {"risk_tier": "Medium"})
     registry.register("bluetooth", system_handler.bluetooth, {"risk_tier": "Low"})
     registry.register("kill_process", system_handler.kill, {"risk_tier": "High", "parameters": {"cmd": "string"}})
     registry.register("empty_recycle_bin", system_handler.empty_bin, {"risk_tier": "Medium"})
-    registry.register("calculate", system_handler.calculate, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
+    registry.register("calculate", system_handler.calculate, {"risk_tier": "Low", "parameters": {"cmd": "string"}, "dry_run_execute": True})
     registry.register("set_timer", system_handler.set_timer, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
     registry.register("take_note", system_handler.take_note, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
-    registry.register("read_notes", system_handler.read_notes, {"risk_tier": "Low"})
+    registry.register("read_notes", system_handler.read_notes, {"risk_tier": "Low", "dry_run_execute": True})
     registry.register("clear_notes", system_handler.clear_notes, {"risk_tier": "Medium"})
 
 
 def register_automation_capabilities(registry: CapabilityRegistry, automation_handler: AutoHandler):
     registry.register("media_toggle", automation_handler.media_toggle, {"risk_tier": "Low"})
-    registry.register("media_pause", automation_handler.media_pause, {"risk_tier": "Low"})
-    registry.register("media_resume", automation_handler.media_resume, {"risk_tier": "Low"})
-    registry.register("media_next", automation_handler.media_next, {"risk_tier": "Low"})
-    registry.register("media_prev", automation_handler.media_prev, {"risk_tier": "Low"})
+    registry.register("media_pause", automation_handler.media_pause, {"risk_tier": "Low", "verifier": cap_verifiers.verify_media_paused})
+    registry.register("media_resume", automation_handler.media_resume, {"risk_tier": "Low", "verifier": cap_verifiers.verify_media_playing})
+    registry.register("media_next", automation_handler.media_next, {"risk_tier": "Low", "verifier": cap_verifiers.verify_track_changed})
+    registry.register("media_prev", automation_handler.media_prev, {"risk_tier": "Low", "verifier": cap_verifiers.verify_track_changed})
     registry.register("minimize_all", automation_handler.min_all, {"risk_tier": "Low"})
     registry.register("minimize_window", automation_handler.minimize, {"risk_tier": "Low"})
     registry.register("maximize_window", automation_handler.maximize, {"risk_tier": "Low"})
@@ -115,21 +121,21 @@ def register_automation_capabilities(registry: CapabilityRegistry, automation_ha
 
 
 def register_personality_capabilities(registry: CapabilityRegistry, personality_handler: PersonalityHandler):
-    registry.register("joke", personality_handler.joke, {"risk_tier": "Low"})
-    registry.register("intro", personality_handler.intro, {"risk_tier": "Low"})
-    registry.register("how_are_you", personality_handler.how_are_you, {"risk_tier": "Low"})
-    registry.register("thanks", personality_handler.thanks, {"risk_tier": "Low"})
-    registry.register("greet_time", personality_handler.greet_time, {"risk_tier": "Low"})
-    registry.register("capabilities", personality_handler.capabilities, {"risk_tier": "Low"})
-    registry.register("motivate", personality_handler.motivate, {"risk_tier": "Low"})
-    registry.register("coin", personality_handler.coin, {"risk_tier": "Low"})
-    registry.register("dice", personality_handler.dice, {"risk_tier": "Low"})
-    registry.register("rand_num", personality_handler.rand_num, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
+    registry.register("joke", personality_handler.joke, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("intro", personality_handler.intro, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("how_are_you", personality_handler.how_are_you, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("thanks", personality_handler.thanks, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("greet_time", personality_handler.greet_time, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("capabilities", personality_handler.capabilities, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("motivate", personality_handler.motivate, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("coin", personality_handler.coin, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("dice", personality_handler.dice, {"risk_tier": "Low", "dry_run_execute": True})
+    registry.register("rand_num", personality_handler.rand_num, {"risk_tier": "Low", "parameters": {"cmd": "string"}, "dry_run_execute": True})
 
 
 def register_web_capabilities(registry: CapabilityRegistry):
-    registry.register("open_app", handle_app, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
-    registry.register("close_app", close_app, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
+    registry.register("open_app", handle_app, {"risk_tier": "Low", "parameters": {"cmd": "string"}, "verifier": cap_verifiers.verify_app_launch})
+    registry.register("close_app", close_app, {"risk_tier": "Low", "parameters": {"cmd": "string"}, "verifier": cap_verifiers.verify_close_app})
     registry.register("open_website", handle_website, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
     registry.register("play_media", play, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
     registry.register("web_search", search, {"risk_tier": "Low", "parameters": {"cmd": "string"}})
@@ -142,8 +148,12 @@ def register_web_capabilities(registry: CapabilityRegistry):
 
 
 class CommandRouter:
-    def __init__(self, speech):
+    def __init__(self, speech, dry_run: bool = None):
         self.speech = speech
+        if dry_run is None:
+            from src.config.settings import DRY_RUN_MODE
+            dry_run = DRY_RUN_MODE
+        self.dry_run = dry_run
         
         # Core Governance Plane Skeletons
         self.audit = AuditLogger()
@@ -154,6 +164,8 @@ class CommandRouter:
         self.locks = ResourceLockManager()
         self.verification = VerificationEngine()
         self.recovery = RecoveryEngine()
+        from src.telemetry.metrics.collector import get_metrics
+        self.metrics = get_metrics()
         self.planner = TaskPlanner(registry=self.registry)
         self.gatekeeper = RiskGatekeeper(speech=self.speech)
 
@@ -238,6 +250,13 @@ class CommandRouter:
             self.speech.speak("That action is not allowed in the current session.")
             return False
 
+        if self.dry_run and not metadata.get("dry_run_execute", False):
+            logger.info("Dry run: would execute capability '%s' with params: %s", cap_name, params)
+            self.audit.log_decision(step_id, cap_name, "dry_run")
+            self.audit.log_usage(cap_name, params, True)
+            self.speech.speak(f"Dry run: would execute {cap_name.replace('_', ' ')}.")
+            return True
+
         required_scope = metadata.get("required_scope", "default")
         if self._requires_consent(metadata) and not self.auth.check_permission(cap_name, required_scope):
             self.speech.speak(f"I need your permission to access {required_scope or cap_name}. Do you allow this?")
@@ -261,9 +280,14 @@ class CommandRouter:
             self.audit.log_decision(step_id, cap_name, "blocked_by_lock")
             return False
 
+        # Capture a pre-execution snapshot so state-change verifiers (mute
+        # toggle, track change) have a baseline to compare against.
+        verify_context = self._pre_execution_context(cap_name, metadata)
+
         success = False
         error_msg = None
         should_verify = False
+        exec_start = time.perf_counter()
         try:
             exec_params = self._capability_exec_params(cap.handler, params)
             logger.info("Executing step %s with params: %s", cap_name, exec_params)
@@ -274,20 +298,90 @@ class CommandRouter:
             error_msg = str(e)
             logger.exception("Execution failed for capability '%s': %s", cap_name, e)
         finally:
-            verification_success = (
-                self.verification.verify_outcome(cap_name, metadata.get("expected_state", {}))
-                if should_verify
-                else False
-            )
-            if not success or not verification_success:
-                self.audit.log_decision(step_id, cap_name, "failed_execution", {"error": error_msg})
-                self.recovery.execute_rollback(self.speech)
+            # Determine the explicit verification outcome. A handler that threw
+            # is a confirmed failure and is never "verified".
+            if should_verify and success:
+                verification = self.verification.verify(cap_name, metadata, params, verify_context)
             else:
-                self.audit.log_decision(step_id, cap_name, "success")
+                from src.execution.verification.verification import failed as _failed
+                verification = _failed("handler returned failure or raised")
+
+            handler_ok = success
+            confirmed_failure = (not handler_ok) or verification.is_failed
+
+            recovery_record = {"attempted": False, "succeeded": False, "detail": "n/a"}
+            if confirmed_failure:
+                # Recover ONLY on a confirmed failure, and only when safe.
+                recovery_record = self.recovery.recover(
+                    cap_name,
+                    metadata,
+                    verification_engine=self.verification,
+                    params=params,
+                    context=verify_context,
+                    speech_engine=self.speech,
+                )
+                final_status = "recovered" if recovery_record.get("succeeded") else "failed_execution"
+            elif verification.is_unknown:
+                # Handler succeeded but postcondition unobservable. Not a
+                # failure: do not recover, do not claim VERIFIED.
+                final_status = "unverified"
+            else:
+                final_status = "success"
+
+            self.audit.log_decision(
+                step_id,
+                cap_name,
+                final_status,
+                {
+                    "error": error_msg,
+                    "handler_ok": handler_ok,
+                    "verification": verification.to_audit(),
+                    "recovery": recovery_record,
+                },
+            )
+            if final_status in ("success", "unverified"):
                 self.audit.log_usage(cap_name, params, True)
+            else:
+                self.audit.log_usage(cap_name, params, False, error=error_msg)
+
+            try:
+                self.metrics.record_execution(
+                    cap_name,
+                    final_status,
+                    duration_ms=(time.perf_counter() - exec_start) * 1000.0,
+                    verification_outcome=verification.outcome.value,
+                )
+            except Exception:
+                logger.debug("Metrics recording failed (non-fatal).", exc_info=True)
+
+            self.recovery.clear()
             self.locks.release_lock(resource_to_lock, lock_owner)
 
         return success
+
+    def _pre_execution_context(self, cap_name: str, metadata: dict) -> dict:
+        """Snapshot observable state needed by state-change verifiers.
+
+        Best-effort and non-blocking: any failure degrades to a missing
+        baseline, which the verifier reports as UNKNOWN rather than guessing.
+        """
+        context = {}
+        verifier = (metadata or {}).get("verifier")
+        verifier_name = getattr(verifier, "__name__", "")
+        try:
+            if verifier_name == "verify_mute_toggle":
+                context["mute_before"] = self.verification.observe_mute()
+            elif verifier_name == "verify_track_changed":
+                try:
+                    from src.media.media_session import get_media_controller
+                    controller = get_media_controller()
+                    context["media_before"] = controller.get_active_media_source()
+                    context["media_controller"] = controller
+                except Exception:
+                    context["media_before"] = None
+        except Exception:
+            logger.debug("Failed to capture pre-execution context for %s.", cap_name, exc_info=True)
+        return context
 
     def _capability_exec_params(self, handler, params: dict) -> dict:
         """Passes only parameters accepted by the registered handler."""
@@ -348,6 +442,14 @@ class CommandRouter:
             return self._route("tell_date")
 
         # Weather
+        if m([
+            "set default weather city",
+            "set weather city",
+            "remember my weather city",
+            "remember my city",
+            "set default location",
+        ]):
+            return self._route("set_default_weather_city", cmd)
         if m(["weather","temperature","forecast","mausam"]) or has_word(["temp"]):
             return self._route("weather", cmd)
 

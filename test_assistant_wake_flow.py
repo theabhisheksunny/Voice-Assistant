@@ -105,6 +105,21 @@ class AssistantWakeFlowTests(unittest.TestCase):
         self.assertEqual(speech.spoken, [GREETING])
         self.assertNotIn("I am awake. How can I help you?", speech.spoken)
 
+    def test_sleeping_ignored_transcripts_are_throttled(self):
+        speech = DummySpeech()
+        assistant = self._assistant(speech)
+        assistant._last_sleep_ignore_log = 0
+
+        with (
+            unittest.mock.patch("src.voice.audio.assistant.time.time", side_effect=[100.0, 110.0, 131.0]),
+            unittest.mock.patch("src.voice.audio.assistant.logger.info") as info,
+        ):
+            assistant._log_ignored_while_sleeping("noise one")
+            assistant._log_ignored_while_sleeping("noise two")
+            assistant._log_ignored_while_sleeping("noise three")
+
+        self.assertEqual(info.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

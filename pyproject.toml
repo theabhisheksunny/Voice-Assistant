@@ -1,9 +1,12 @@
 [tool.ruff]
 line-length = 120
-exclude = ["venv", "dist", "build"]
+exclude = ["venv", "dist", "build", ".pytest_cache", ".ruff_cache", ".tmp", "logs"]
 
 [tool.ruff.lint]
 ignore = [
     "E701",
     "E702",
 ]
+
+[tool.pytest.ini_options]
+cache_dir = ".tmp/pytest_cache"

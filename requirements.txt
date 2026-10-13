@@ -12,8 +12,13 @@ pyperclip==1.8.2
 pystray==0.19.5
 pyinstaller==6.4.0
 WMI==1.5.1
-numpy
-pywin32>=306
+numpy==1.26.4
+pywin32==306
 pywinauto==0.6.8
 pytest==8.3.4
 ruff==0.8.4
+
+# Python version note:
+# SpeechRecognition 3.10.x imports the stdlib `aifc` and `audioop` modules,
+# which were removed in Python 3.13. Run Baby on Python 3.10-3.12 until
+# SpeechRecognition ships a 3.13-compatible release (or vendors audioop-lts).

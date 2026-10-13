@@ -18,6 +18,7 @@ class Assistant:
         self.running = True
         self.tray = None
         self._last_heartbeat = 0
+        self._last_sleep_ignore_log = 0
         self.sleeping = True
         self.media = get_media_controller()
         self._media_paused_for_current_interaction = False
@@ -86,7 +87,7 @@ class Assistant:
                         cmd = text.split(wake, 1)[-1].strip()
                         self.wake_up(speak_greeting=False)
                     else:
-                        logger.info("Ignored while sleeping: %s", text)
+                        self._log_ignored_while_sleeping(text)
                         continue
                 else:
                     if wake:
@@ -211,6 +212,12 @@ class Assistant:
             logger.info("Heartbeat: listening for wake words.")
             if self.tray:
                 self.tray.update_tooltip("Sleeping" if self.sleeping else "Listening...")
+
+    def _log_ignored_while_sleeping(self, text: str):
+        now = time.time()
+        if now - self._last_sleep_ignore_log >= 30:
+            logger.info("Ignored while sleeping: %s", text)
+            self._last_sleep_ignore_log = now
 
     def _pause_background_media(self):
         if self.media.pause_for_assistant():

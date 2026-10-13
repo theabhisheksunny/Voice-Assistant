@@ -1,9 +1,21 @@
-"""App launcher handler - launches local apps and indexes Windows shortcuts."""
+"""App launcher handler - launches local apps and dynamically indexes
+Windows shortcuts (Start Menu + Desktop) and Microsoft Store / UWP apps.
+
+Discovery is fully dynamic:
+- ``.lnk`` shortcuts are indexed from the machine and per-user Start Menu as
+  well as the user and public Desktop folders.
+- Microsoft Store / UWP apps (which have no ``.lnk``) are discovered via
+  PowerShell ``Get-StartApps`` and launched through ``shell:AppsFolder``.
+- The index is refreshed on a TTL and, on a lookup miss, a bounded refresh is
+  triggered so apps installed while Baby is running are found without a
+  restart.
+"""
 import difflib
 import os
 import subprocess
 import logging
 import threading
+import time
 import psutil
 import ctypes
 from src.config.settings import APPS
@@ -11,9 +23,22 @@ from src.config.websites import WEBSITES
 
 logger = logging.getLogger(__name__)
 
+# name -> .lnk path (Start Menu + Desktop)
 _shortcut_cache = {}
+# name -> UWP Application User Model ID (AppID) for shell:AppsFolder launches
+_uwp_cache = {}
 _shortcut_lock = threading.RLock()
 _shortcut_index_ready = threading.Event()
+
+# Re-index staleness controls. The index is considered stale after
+# ``_INDEX_TTL_SECONDS``; a lookup miss on a stale index triggers one bounded
+# refresh so newly installed apps are discovered without a restart.
+_INDEX_TTL_SECONDS = 300
+_last_index_time = 0.0
+_refresh_in_progress = threading.Lock()
+
+# How long to allow the (potentially slow) PowerShell UWP enumeration to run.
+_UWP_QUERY_TIMEOUT = 12
 
 APP_ALIASES = {
     "browser": "default browser",
@@ -47,29 +72,158 @@ APP_FILLER_WORDS = {
 }
 
 
-def index_shortcuts():
-    """Indexes Windows Start Menu shortcuts in a background thread for instant lookups."""
-    global _shortcut_cache
-    cache = {}
-    paths = [
+def _shortcut_index_paths():
+    """Return the directories scanned for ``.lnk`` shortcuts.
+
+    Covers the machine-wide and per-user Start Menu plus the current user's
+    Desktop and the all-users (public) Desktop, so Desktop-only shortcuts are
+    discovered too.
+    """
+    candidates = [
         r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs",
-        os.path.expandvars(r"%APPDATA%\Microsoft\Windows\Start Menu\Programs")
+        os.path.expandvars(r"%APPDATA%\Microsoft\Windows\Start Menu\Programs"),
+        os.path.join(os.path.expanduser("~"), "Desktop"),
+        os.path.expandvars(r"%USERPROFILE%\Desktop"),
+        os.path.expandvars(r"%PUBLIC%\Desktop"),
+        os.path.expandvars(r"%ONEDRIVE%\Desktop"),
     ]
-    for base_path in paths:
-        if os.path.exists(base_path):
-            for root, dirs, files in os.walk(base_path):
+    seen = set()
+    unique = []
+    for path in candidates:
+        if not path or "%" in path:
+            continue
+        norm = os.path.normcase(os.path.normpath(path))
+        if norm in seen:
+            continue
+        seen.add(norm)
+        unique.append(path)
+    return unique
+
+
+def _scan_shortcuts() -> dict:
+    """Walk the shortcut directories and build a ``name -> path`` map."""
+    cache = {}
+    for base_path in _shortcut_index_paths():
+        try:
+            if not os.path.exists(base_path):
+                continue
+            for root, _dirs, files in os.walk(base_path):
                 for file in files:
                     if file.lower().endswith(".lnk"):
                         name = os.path.splitext(file)[0].lower().strip()
-                        cache[name] = os.path.join(root, file)
-    with _shortcut_lock:
-        _shortcut_cache = cache
-        _shortcut_index_ready.set()
-    logger.info(f"Indexed {len(_shortcut_cache)} Start Menu shortcuts.")
+                        if name:
+                            # Prefer the first occurrence (Start Menu is scanned
+                            # before Desktop), but do not overwrite an existing
+                            # entry with a duplicate from another location.
+                            cache.setdefault(name, os.path.join(root, file))
+        except Exception:
+            logger.debug("Shortcut scan failed for %s.", base_path, exc_info=True)
+    return cache
+
+
+def _scan_uwp_apps() -> dict:
+    """Discover Microsoft Store / UWP apps via PowerShell ``Get-StartApps``.
+
+    Returns a ``name -> AppID`` map. Store apps have no ``.lnk`` file, so this
+    is the only reliable way to enumerate and launch them generically. Returns
+    an empty dict on non-Windows systems or when PowerShell is unavailable.
+    """
+    if os.name != "nt":
+        return {}
+
+    # Emit one record per line as "Name|AppID"; AppIDs never contain '|'.
+    script = (
+        "Get-StartApps | ForEach-Object { "
+        "\"$($_.Name)|$($_.AppID)\" }"
+    )
+    try:
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            text=True,
+            timeout=_UWP_QUERY_TIMEOUT,
+            creationflags=flags,
+        )
+    except Exception:
+        logger.debug("UWP enumeration via PowerShell failed.", exc_info=True)
+        return {}
+
+    if result.returncode != 0:
+        logger.debug("Get-StartApps returned %s: %s", result.returncode, (result.stderr or "").strip())
+        return {}
+
+    cache = {}
+    for line in (result.stdout or "").splitlines():
+        line = line.strip()
+        if not line or "|" not in line:
+            continue
+        name, _, app_id = line.partition("|")
+        name = name.strip().lower()
+        app_id = app_id.strip()
+        if name and app_id:
+            cache.setdefault(name, app_id)
+    return cache
+
+
+def _refresh_index(force: bool = False) -> None:
+    """Rebuild the shortcut and UWP caches.
+
+    Thread-safe and non-reentrant: concurrent callers that find a refresh
+    already in progress return immediately rather than piling up.
+    """
+    global _shortcut_cache, _uwp_cache, _last_index_time
+
+    if not force and not _refresh_in_progress.acquire(blocking=False):
+        return
+    elif force:
+        _refresh_in_progress.acquire()
+
+    try:
+        shortcuts = _scan_shortcuts()
+        uwp = _scan_uwp_apps()
+        with _shortcut_lock:
+            _shortcut_cache = shortcuts
+            # Keep any previously discovered UWP apps if a transient query
+            # returned nothing, so we never regress available discovery.
+            if uwp:
+                _uwp_cache = uwp
+            _last_index_time = time.time()
+            _shortcut_index_ready.set()
+        logger.info("Indexed %d shortcuts and %d Store/UWP apps.", len(shortcuts), len(_uwp_cache))
+    finally:
+        _refresh_in_progress.release()
+
+
+def index_shortcuts():
+    """Backward-compatible full index of shortcuts and UWP apps."""
+    _refresh_index(force=True)
+
+
+def _index_is_stale() -> bool:
+    return (time.time() - _last_index_time) > _INDEX_TTL_SECONDS
+
+
+def _ensure_shortcuts_indexed():
+    """Ensure an initial index exists before the first lookup."""
+    if _shortcut_index_ready.is_set():
+        return
+    _refresh_index(force=True)
+
+
+def _maybe_refresh_on_miss():
+    """Trigger one bounded refresh when a lookup misses and the index is stale.
+
+    This is what lets a freshly installed app be found without restarting Baby:
+    the first miss after the TTL expires rebuilds the index in the foreground
+    (bounded by the UWP query timeout), then the caller retries the lookup.
+    """
+    if _index_is_stale():
+        _refresh_index(force=False)
 
 
 # Start indexing asynchronously on module load
-threading.Thread(target=index_shortcuts, daemon=True).start()
+threading.Thread(target=lambda: _refresh_index(force=True), daemon=True).start()
 
 
 def _get_app_target(cmd: str) -> str:
@@ -114,11 +268,27 @@ def _ensure_shortcuts_indexed():
 
 
 def find_app_shortcut(target: str, allow_partial: bool = True) -> str:
-    """Finds a matching shortcut from the cache using exact or substring matching."""
+    """Finds a matching shortcut from the cache using exact or substring matching.
+
+    On a miss, if the index is stale (TTL elapsed), one bounded refresh is
+    triggered and the lookup is retried, so newly installed apps are found
+    without restarting Baby.
+    """
     if not target:
         return None
     _ensure_shortcuts_indexed()
     target_lower = target.lower().strip()
+
+    result = _match_shortcut(target_lower, allow_partial)
+    if result is not None:
+        return result
+
+    # Miss: refresh if stale, then retry once.
+    _maybe_refresh_on_miss()
+    return _match_shortcut(target_lower, allow_partial)
+
+
+def _match_shortcut(target_lower: str, allow_partial: bool):
     with _shortcut_lock:
         cache = dict(_shortcut_cache)
 
@@ -134,6 +304,64 @@ def find_app_shortcut(target: str, allow_partial: bool = True) -> str:
     if matches:
         return cache[matches[0]]
     return None
+
+
+def find_uwp_app(target: str, allow_partial: bool = True):
+    """Resolve a Microsoft Store / UWP app to ``(display_name, AppID)``.
+
+    Uses the dynamically discovered UWP cache. Matching mirrors shortcut
+    matching: exact -> token-aware partial -> fuzzy. Returns ``(None, None)``
+    when no confident match exists. Refreshes on a stale miss so newly
+    installed Store apps are discoverable without a restart.
+    """
+    if not target:
+        return None, None
+    _ensure_shortcuts_indexed()
+    target_lower = target.lower().strip()
+
+    match = _match_uwp(target_lower, allow_partial)
+    if match != (None, None):
+        return match
+
+    _maybe_refresh_on_miss()
+    return _match_uwp(target_lower, allow_partial)
+
+
+def _match_uwp(target_lower: str, allow_partial: bool):
+    with _shortcut_lock:
+        cache = dict(_uwp_cache)
+    if not cache:
+        return None, None
+
+    if target_lower in cache:
+        return target_lower, cache[target_lower]
+
+    if allow_partial:
+        for name, app_id in cache.items():
+            if _shortcut_name_matches(target_lower, name):
+                return name, app_id
+
+    matches = difflib.get_close_matches(target_lower, cache.keys(), n=1, cutoff=0.82)
+    if matches:
+        name = matches[0]
+        return name, cache[name]
+    return None, None
+
+
+def _launch_uwp_app(app_id: str) -> bool:
+    """Launch a UWP / Store app by its AppID through the shell AppsFolder."""
+    if not app_id or os.name != "nt":
+        return False
+    try:
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        subprocess.Popen(
+            ["explorer.exe", f"shell:AppsFolder\\{app_id}"],
+            creationflags=flags,
+        )
+        return True
+    except Exception:
+        logger.exception("UWP launch failed for AppID: %s", app_id)
+        return False
 
 
 def _shortcut_name_matches(target: str, shortcut_name: str) -> bool:
@@ -187,6 +415,17 @@ def _candidate_process_names(target: str) -> set:
         shortcut_name = os.path.splitext(os.path.basename(shortcut_path))[0].lower().strip()
         if shortcut_name:
             candidates.add(shortcut_name)
+
+    # Best-effort process hint for Store/UWP apps. UWP AppIDs look like
+    # "PackageFamilyName!AppId"; the leading package token (before the first
+    # '_' or '.') is a reasonable guess for the hosting process base name.
+    _uwp_name, uwp_id = find_uwp_app(target)
+    if uwp_id:
+        package = uwp_id.split("!", 1)[0]
+        token = package.split("_", 1)[0]
+        token = token.split(".")[-1].lower().strip()
+        if token:
+            candidates.add(token)
 
     target_lower = (target or "").lower().strip()
     if target_lower:
@@ -345,7 +584,11 @@ def is_known_app(target: str) -> bool:
             return True
     if target in WEBSITES:
         return find_app_shortcut(target, allow_partial=False) is not None
-    return find_app_shortcut(target) is not None
+    if find_app_shortcut(target) is not None:
+        return True
+    # Microsoft Store / UWP app discovered dynamically.
+    _name, app_id = find_uwp_app(target)
+    return app_id is not None
 
 
 def handle_app(speech, cmd: str) -> bool:
@@ -389,7 +632,7 @@ def handle_app(speech, cmd: str) -> bool:
     else:
         shortcut_path = find_app_shortcut(target)
 
-    # 2. Search Windows Start Menu shortcuts dynamically
+    # 2. Search Windows Start Menu / Desktop shortcuts dynamically
     if shortcut_path:
         try:
             os.startfile(shortcut_path)
@@ -399,6 +642,15 @@ def handle_app(speech, cmd: str) -> bool:
             return True
         except Exception as e:
             logger.error(f"Shortcut launch failed for {shortcut_path}: {e}")
+
+    # 3. Microsoft Store / UWP apps (no .lnk; discovered via shell:AppsFolder).
+    #    Skipped for website-named targets to avoid hijacking a web intent.
+    if target not in WEBSITES:
+        uwp_name, uwp_id = find_uwp_app(target)
+        if uwp_id and _launch_uwp_app(uwp_id):
+            if speech:
+                speech.speak(f"Opening {uwp_name}.")
+            return True
 
     # Not found locally
     return False

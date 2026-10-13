@@ -6,12 +6,14 @@ import re
 
 logger = logging.getLogger(__name__)
 
+RISK_ORDER = {"Low": 1, "Medium": 2, "High": 3}
+
 
 class RiskGatekeeper:
     def __init__(self, speech=None):
         self.speech = speech
-        # Default threshold for requiring human-in-the-loop validation
-        self.hitl_threshold = "Medium"  # Low, Medium, High
+        from src.config.settings import HITL_THRESHOLD
+        self.hitl_threshold = HITL_THRESHOLD if HITL_THRESHOLD in RISK_ORDER else "Medium"
 
     def evaluate_and_prompt(self, capability_name: str, params: dict, metadata: dict) -> bool:
         """
@@ -21,8 +23,8 @@ class RiskGatekeeper:
         metadata = metadata or {}
         risk_tier = metadata.get("risk_tier", "Low")
         
-        # Low risk actions proceed automatically
-        if risk_tier == "Low":
+        # Actions below the configured threshold proceed automatically.
+        if RISK_ORDER.get(risk_tier, 1) < RISK_ORDER.get(self.hitl_threshold, 2):
             logger.info(f"Gatekeeper: Low risk capability '{capability_name}' approved automatically.")
             return True
 

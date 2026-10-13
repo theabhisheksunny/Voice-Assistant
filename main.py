@@ -48,8 +48,8 @@ def is_admin():
         return False
 
 
-def elevate():
-    if not DEBUG and not is_admin():
+def elevate(require_admin=False):
+    if require_admin and not DEBUG and not is_admin():
         script = os.path.abspath(sys.argv[0])
         ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, f'"{script}"', None, 0)
         sys.exit(0)
@@ -77,9 +77,12 @@ def acquire_single_instance():
 def main():
     mutex = None
     try:
-        elevate()
-        mutex = acquire_single_instance()
         sys.path.insert(0, BASE)
+        from src.config.settings import REQUIRE_ADMIN
+
+        require_admin = REQUIRE_ADMIN or os.environ.get("BABY_REQUIRE_ADMIN") == "1"
+        elevate(require_admin=require_admin)
+        mutex = acquire_single_instance()
 
         from src.telemetry.tracing.logger import setup_logging
         setup_logging()
