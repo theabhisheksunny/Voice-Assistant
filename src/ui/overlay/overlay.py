@@ -33,20 +33,22 @@ class VisualOverlay:
         self.current_color_rgb = (1, 1, 1)
         self.transition_start_time = time.time()
         
-        # 6-Layer Translucent Harmonic Light Layers for optimized segment drawing
+        # Synchronized parallel light ribbons (Siri / reference style).
+        # Every layer follows the SAME master wave shape and only differs in how
+        # far it floats inward ("depth"), its thickness and its opacity. Because
+        # they share one wave, they flow parallel and perfectly in sync — like
+        # smooth silk ribbons — instead of scattering. No per-layer frequency or
+        # direction divergence, and no pure-white core line.
         self.LAYERS = [
-            # Layer 1 — Ambient Bloom
-            {"width": 26.0, "opacity": 0.06, "speed": 0.05, "dir": 1,  "amp": 0.6, "freq": 0.85},
-            # Layer 2 — Outer Ribbon
-            {"width": 16.0, "opacity": 0.15, "speed": 0.10, "dir": 1,  "amp": 1.2, "freq": 1.45},
-            # Layer 3 — Primary Body
-            {"width": 9.0,  "opacity": 0.30, "speed": 0.18, "dir": -1, "amp": 2.0, "freq": 2.35},
-            # Layer 4 — Inner Ribbon
-            {"width": 4.0,  "opacity": 0.55, "speed": 0.26, "dir": -1, "amp": 1.6, "freq": 3.60},
-            # Layer 5 — Energy Core
-            {"width": 2.0,  "opacity": 0.80, "speed": 0.36, "dir": -1, "amp": 1.0, "freq": 5.40},
-            # Layer 6 — Specular Core
-            {"width": 0.6,  "opacity": 1.00, "speed": 0.50, "dir": -1, "amp": 0.4, "freq": 8.00}
+            # Soft outer bloom -> bright inner core. depth = inward offset in px.
+            # Slim band that hugs the border tightly (reference look).
+            {"width": 16.0, "opacity": 0.08, "depth": 24.0, "bright": 0.70},
+            {"width": 12.0, "opacity": 0.14, "depth": 21.0, "bright": 0.80},
+            {"width": 9.0,  "opacity": 0.22, "depth": 18.0, "bright": 0.88},
+            {"width": 6.0,  "opacity": 0.34, "depth": 16.0, "bright": 0.96},
+            {"width": 4.0,  "opacity": 0.52, "depth": 14.0, "bright": 1.06},
+            {"width": 2.5,  "opacity": 0.72, "depth": 12.0, "bright": 1.16},
+            {"width": 1.3,  "opacity": 0.92, "depth": 11.0, "bright": 1.28},
         ]
         
         self._start_mic_listener()
@@ -57,41 +59,44 @@ class VisualOverlay:
         self.queue.put(("state", state))
 
     def _get_gradient_color(self, state, index):
-        # Closed-loop RGB color interpolation to create traveling gradient ribbons
-        if state == "wakeword":
-            # Soft Cyan to Aqua Teal
-            colors = [(6, 182, 212), (13, 148, 136), (14, 165, 233)]
-        elif state == "listening":
-            # Cyan -> Royal Indigo -> Ocean Teal -> Blue
-            colors = [(6, 182, 212), (79, 70, 229), (13, 148, 136), (59, 130, 246)]
-        elif state == "thinking":
-            # Purple -> Violet -> Deep Magenta -> Indigo
-            colors = [(139, 92, 246), (124, 58, 237), (219, 39, 119), (79, 70, 229)]
-        elif state == "speaking":
-            # Emerald Green -> Mint -> Forest Green -> Ocean Teal
-            colors = [(16, 185, 129), (52, 211, 153), (4, 120, 87), (13, 148, 136)]
+        # Smooth, full-spectrum traveling gradient (reference silk-ribbon look):
+        # blue -> cyan -> teal -> violet -> magenta -> pink -> orange and back to
+        # blue, forming a seamless closed loop so the colors blend continuously
+        # around the whole border with no hard seams.
+        if state == "error":
+            # Keep errors clearly red/crimson.
+            colors = [(244, 63, 94), (190, 24, 74), (239, 68, 68), (219, 39, 119)]
         elif state == "interrupted":
-            # Amber -> Tangerine -> Gold -> Red-Orange
+            # Warm amber/orange alert spectrum.
             colors = [(245, 158, 11), (234, 88, 12), (251, 191, 36), (239, 68, 68)]
-        elif state == "error":
-            # Soft Red -> Crimson -> Dark Red -> Magenta
-            colors = [(244, 63, 94), (190, 24, 74), (153, 27, 27), (219, 39, 119)]
         else:
-            colors = [(6, 182, 212), (13, 148, 136)]
-            
+            # Vibrant premium spectrum used for idle/wakeword/listening/thinking/speaking.
+            colors = [
+                (56, 128, 255),   # blue
+                (34, 211, 238),   # cyan
+                (45, 212, 191),   # teal
+                (139, 92, 246),   # violet
+                (217, 70, 239),   # magenta
+                (244, 114, 182),  # pink
+                (251, 146, 60),   # orange
+            ]
+
         n = len(colors)
-        val = index * n
+        # Closed loop: wrap back to the first color smoothly.
+        val = (index % 1.0) * n
         idx1 = int(val) % n
         idx2 = (idx1 + 1) % n
         t = val - int(val)
-        
+        # Smoothstep for softer blends between stops.
+        t = t * t * (3.0 - 2.0 * t)
+
         c1 = colors[idx1]
         c2 = colors[idx2]
-        
+
         r = int(c1[0] + t * (c2[0] - c1[0]))
         g = int(c1[1] + t * (c2[1] - c1[1]))
         b = int(c1[2] + t * (c2[2] - c1[2]))
-        
+
         return (r, g, b)
 
     def _change_state(self, state):
@@ -352,7 +357,7 @@ class VisualOverlay:
             left, top, w, h = self._get_active_monitor_bounds()
             
             # Dynamically move the overlay window if active monitor has changed
-            radius = 28
+            radius = 36
             if (self.width != w or self.height != h or 
                 getattr(self, "_last_left", None) != left or getattr(self, "_last_top", None) != top or
                 not hasattr(self, "base_path")):
@@ -393,32 +398,32 @@ class VisualOverlay:
                 
                 if self.state == "wakeword":
                     progress = min(1.0, (now - self._state_start_time) / 0.8)  # 800ms activation
-                    amp_scale = 0.5 + 1.2 * math.sin(progress * math.pi)
+                    amp_scale = 0.75 + 0.4 * math.sin(progress * math.pi)
                     opacity_scale = progress
                     if progress >= 1.0:
                         self.state = "listening"
                         self._state_start_time = now
                         
                 elif self.state == "listening":
-                    breath = 0.08 * math.sin(now * 1.5)
+                    breath = 0.05 * math.sin(now * 1.5)
                     # Calm motion driven amplitude/thickness updates
-                    amp_scale = 0.8 + breath + self.current_amplitude * 1.8
+                    amp_scale = 0.95 + breath + self.current_amplitude * 0.45
                     width_scale = 1.0 + self.current_amplitude * 0.4
                     opacity_scale = 0.95 + self.current_amplitude * 0.05
                     
                 elif self.state == "thinking":
                     # Movement slows dramatically, internal circulating feel
-                    amp_scale = 0.6 + 0.1 * math.sin(now * 0.6)
+                    amp_scale = 0.85 + 0.08 * math.sin(now * 0.6)
                     opacity_scale = 0.9
                     
                 elif self.state == "speaking":
-                    amp_scale = 0.8 + self.current_amplitude * 1.2
+                    amp_scale = 0.95 + self.current_amplitude * 0.35
                     width_scale = 1.0 + self.current_amplitude * 0.3
                     opacity_scale = 1.0
                     
                 elif self.state == "interrupted":
                     progress = min(1.0, (now - self._state_start_time) / 0.6)
-                    amp_scale = 1.0 + 1.0 * math.sin(progress * math.pi)
+                    amp_scale = 1.0 + 0.3 * math.sin(progress * math.pi)
                     opacity_scale = 1.0 - progress * 0.3
                     if progress >= 1.0:
                         self.state = "listening"
@@ -427,46 +432,57 @@ class VisualOverlay:
                 elif self.state == "error":
                     # Soft Red slow breathing illumination
                     breathe = (math.sin(now * 1.2) + 1.0) / 2.0
-                    amp_scale = 0.9 + breathe * 0.3
+                    amp_scale = 0.9 + breathe * 0.15
                     opacity_scale = 0.7 + breathe * 0.3
                 
-                # Draw 6 wave layers sequentially from thickest to thinnest
-                # Drawn in small segments to support traveling multi-color gradients along the perimeter
+                # Shared master wave amplitude for ALL ribbons so they move in
+                # sync. Gentle ripple suited to the slim border-hugging band.
+                master_amp = 6.0 * amp_scale
+
+                # The whole gradient drifts slowly around the border so colors stay
+                # blended and synchronized across every ribbon.
+                color_drift = self.phase * 0.05
+
+                # Draw synchronized parallel ribbons from soft outer bloom inward.
                 for idx, layer in enumerate(self.LAYERS):
                     width = layer["width"] * width_scale
-                    if idx in [4, 5]:
-                        width = layer["width"]  # Specular core highlight stays extremely sharp
-                    
                     op = layer["opacity"] * opacity_scale * self.visibility_factor
                     op = max(0.0, min(1.0, op))
-                    
-                    # Generate coordinate nodes [(x, y, s), ...]
+
+                    # All layers share the same wave shape; only depth differs.
                     points = self._get_wave_path_points_list(
                         base_path=self.base_path,
-                        layer_idx=idx,
-                        width=width,
-                        amplitude=layer["amp"] * amp_scale,
-                        freq_ratio=layer["freq"],
-                        speed_mult=layer["speed"],
-                        direction=layer["dir"],
-                        phase=self.phase
+                        depth=layer["depth"],
+                        amplitude=master_amp,
+                        phase=self.phase,
                     )
-                    
-                    # Draw continuous multicolored segments
+
+                    bright = layer.get("bright", 1.0)
+
+                    # Draw continuous multicolored segments along the ribbon.
                     for i in range(len(points) - 1):
                         x1, y1, s1 = points[i]
-                        x2, y2, s2 = points[i+1]
-                        
-                        # Dynamic traveling color index based on position (s) and movement phase
-                        # Shifted by layer idx to create a refractive liquid glass refraction look
-                        color_index = (s1 * 1.2 - self.phase * 0.12 * layer["dir"] + idx * 0.04) % 1.0
-                        
-                        # Get gradient color
+                        x2, y2, s2 = points[i + 1]
+
+                        # Smooth full-spectrum color following perimeter position,
+                        # drifting slowly and identically for every layer -> the
+                        # colors line up across ribbons instead of scattering.
+                        color_index = (s1 + color_drift) % 1.0
                         base_rgb = self._get_gradient_color(self.state, color_index)
-                        
-                        # Specular highlight (Layer 6) remains white
-                        color = self._blend_color(base_rgb, op, is_specular=(idx == 5))
-                        
+
+                        # Inner cores are brighter tints of the SAME gradient color
+                        # (no harsh white line). bright > 1 lightens toward white.
+                        if bright > 1.0:
+                            lighten = min(1.0, (bright - 1.0))
+                            r = base_rgb[0] + (255 - base_rgb[0]) * lighten
+                            g = base_rgb[1] + (255 - base_rgb[1]) * lighten
+                            b = base_rgb[2] + (255 - base_rgb[2]) * lighten
+                            tinted = (r, g, b)
+                        else:
+                            tinted = (base_rgb[0] * bright, base_rgb[1] * bright, base_rgb[2] * bright)
+
+                        color = self._blend_color(tinted, op, is_specular=False)
+
                         self.canvas.create_line(x1, y1, x2, y2, fill=color, width=width, joinstyle="round", capstyle="round")
                 
                 # Active 60 FPS animation schedule (~16.6ms)
@@ -501,15 +517,16 @@ class VisualOverlay:
         c_bl = (r, h - r)
         c_tl = (r, r)
         
-        # Steps
-        steps_edge = 15
-        steps_corner = 6
+        # Steps — higher corner resolution removes any faceting so the thicker
+        # glow flows seamlessly around rounded corners with no gaps or sharp edges.
+        steps_edge = 17
+        steps_corner = 10
         
         # 1. Top Edge: from x = r to w - r, y = 0
         for i in range(steps_edge):
             pct = i / steps_edge
             x = r + (w - 2*r) * pct
-            raw_points.append((x, 0.0, 0.0, 1.0))
+            raw_points.append((x, 0.0, 0.0, 1.0, self._edge_ramp(pct)))
             
         # 2. Top-Right Corner: Arc from pi/2 down to 0
         for i in range(steps_corner):
@@ -517,13 +534,13 @@ class VisualOverlay:
             theta = math.pi / 2 - (math.pi / 2) * pct
             x = c_tr[0] + r * math.cos(theta)
             y = c_tr[1] - r * math.sin(theta)
-            raw_points.append((x, y, -math.cos(theta), math.sin(theta)))
+            raw_points.append((x, y, -math.cos(theta), math.sin(theta), 0.0))
             
         # 3. Right Edge: from y = r to h - r, x = w
         for i in range(steps_edge):
             pct = i / steps_edge
             y = r + (h - 2*r) * pct
-            raw_points.append((w, y, -1.0, 0.0))
+            raw_points.append((w, y, -1.0, 0.0, self._edge_ramp(pct)))
             
         # 4. Bottom-Right Corner: Arc from 0 down to -pi/2
         for i in range(steps_corner):
@@ -531,13 +548,13 @@ class VisualOverlay:
             theta = 0.0 - (math.pi / 2) * pct
             x = c_br[0] + r * math.cos(theta)
             y = c_br[1] - r * math.sin(theta)
-            raw_points.append((x, y, -math.cos(theta), math.sin(theta)))
+            raw_points.append((x, y, -math.cos(theta), math.sin(theta), 0.0))
             
         # 5. Bottom Edge: from x = w - r down to r, y = h
         for i in range(steps_edge):
             pct = i / steps_edge
             x = w - r - (w - 2*r) * pct
-            raw_points.append((x, h, 0.0, -1.0))
+            raw_points.append((x, h, 0.0, -1.0, self._edge_ramp(pct)))
             
         # 6. Bottom-Left Corner: Arc from -pi/2 down to -pi
         for i in range(steps_corner):
@@ -545,13 +562,13 @@ class VisualOverlay:
             theta = -math.pi / 2 - (math.pi / 2) * pct
             x = c_bl[0] + r * math.cos(theta)
             y = c_bl[1] - r * math.sin(theta)
-            raw_points.append((x, y, -math.cos(theta), math.sin(theta)))
+            raw_points.append((x, y, -math.cos(theta), math.sin(theta), 0.0))
             
         # 7. Left Edge: from y = h - r down to r, x = 0
         for i in range(steps_edge):
             pct = i / steps_edge
             y = h - r - (h - 2*r) * pct
-            raw_points.append((0.0, y, 1.0, 0.0))
+            raw_points.append((0.0, y, 1.0, 0.0, self._edge_ramp(pct)))
             
         # 8. Top-Left Corner: Arc from -pi down to -1.5*pi
         for i in range(steps_corner):
@@ -559,7 +576,7 @@ class VisualOverlay:
             theta = -math.pi - (math.pi / 2) * pct
             x = c_tl[0] + r * math.cos(theta)
             y = c_tl[1] - r * math.sin(theta)
-            raw_points.append((x, y, -math.cos(theta), math.sin(theta)))
+            raw_points.append((x, y, -math.cos(theta), math.sin(theta), 0.0))
             
         # Add the first point to close the loop
         raw_points.append(raw_points[0])
@@ -567,41 +584,51 @@ class VisualOverlay:
         # Build path with s ratio (relative distance) for wave mapping continuity
         total_pts = len(raw_points)
         path = []
-        for idx, (x, y, nx, ny) in enumerate(raw_points):
+        for idx, (x, y, nx, ny, ef) in enumerate(raw_points):
             s = idx / (total_pts - 1)
-            path.append((x, y, nx, ny, s))
+            path.append((x, y, nx, ny, s, ef))
             
         return path
 
-    def _get_wave_path_points_list(self, base_path, layer_idx, width, amplitude, freq_ratio, speed_mult, direction, phase):
+    @staticmethod
+    def _edge_ramp(pct):
+        """Smoothly ramp the wave in from 0 at the start/end of a straight edge
+        (next to a corner) up to 1 in the middle, so the wave fades to nothing at
+        the corners and the light stays locked tight to the rounded corners."""
+        # Distance from the nearest edge end (0..0.5).
+        d = min(pct, 1.0 - pct)
+        ramp = min(1.0, d / 0.22)  # fully ramped by ~22% in from each corner
+        # Smoothstep for a soft transition.
+        return ramp * ramp * (3.0 - 2.0 * ramp)
+
+    def _get_wave_path_points_list(self, base_path, depth, amplitude, phase):
+        """Offset the perimeter inward by `depth` plus one SHARED master wave.
+
+        All layers call this with the same wave parameters (only `depth` differs),
+        so every ribbon undulates with the identical shape and flows in sync and
+        parallel — the smooth silk-ribbon look from the reference. The wave is
+        low-frequency with long, lazy swells rather than jittery high frequency.
+        """
         points = []
-        freq = 3.0 * freq_ratio
-        
-        # Clockwise vs Counter-Clockwise phase shift
-        time_term = direction * phase * speed_mult
-        
-        # Layer phase offset to separate layers
-        layer_phase_offset = layer_idx * 0.785
-        
-        for x, y, nx, ny, s in base_path:
+        for x, y, nx, ny, s, ef in base_path:
             spatial_theta = s * 2 * math.pi
-            
-            # Non-repeating multiple-sine wave harmonics
-            h1 = math.sin(spatial_theta * freq + time_term + layer_phase_offset) * 0.50
-            h2 = math.cos(spatial_theta * (freq * 1.5) - time_term * 0.8) * 0.30
-            h3 = math.sin(spatial_theta * (freq * 2.1) + time_term * 1.2) * 0.20
-            
-            total_offset_dist = (h1 + h2 + h3) * amplitude
-            
-            # Draw wave offset around screen border
-            # Centered 12px inward from monitor outer screen margins
-            offset_val = 12.0 + total_offset_dist
-            
+
+            # Shared master waveform: two low harmonics for gentle, organic swell.
+            # Same for every layer -> perfectly synchronized parallel ribbons.
+            wave = (
+                math.sin(spatial_theta * 3.0 + phase) * 0.70
+                + math.sin(spatial_theta * 5.0 - phase * 0.6) * 0.30
+            )
+            # ef (edge factor) tapers the wave to 0 at the corners so the ribbons
+            # stay locked tight to the rounded corners and the border.
+            offset_val = depth + wave * amplitude * ef
+            if offset_val < 2.0:
+                offset_val = 2.0
+
             px = x + nx * offset_val
             py = y + ny * offset_val
-            
             points.append((px, py, s))
-            
+
         return points
 
     def _start_mic_listener(self):
